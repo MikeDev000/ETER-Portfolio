@@ -1,0 +1,4 @@
+{
+  "name": "playwright-mcp",
+  "description": "Project-local Playwright MCP server and agent skill for browser automation and visual verification."
+}

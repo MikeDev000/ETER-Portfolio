@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-alabaster: #F8F7F4;
+  --ink-obsidian: #141413;
+  --accent-terracotta: #C84B31;
+  --hud-slate: #64748B;
+  --stone-travertine: #E5E2DC;
+
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@theme {
+  --color-bg-alabaster: #F8F7F4;
+  --color-ink-obsidian: #141413;
+  --color-accent-terracotta: #C84B31;
+  --color-hud-slate: #64748B;
+  --color-stone-travertine: #E5E2DC;
+
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", monospace;
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-headline: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-label: var(--font-jetbrains), "JetBrains Mono", monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-alabaster);
+  color: var(--ink-obsidian);
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background-color: var(--accent-terracotta);
+  color: var(--bg-alabaster);
+}
+
+@keyframes spherePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.44;
+  }
+  50% {
+    transform: scale(1.24);
+    opacity: 0.1;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.sphere-ring {
+  animation: spherePulse 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes blinkCursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.ai-caret {
+  animation: blinkCursor 1s steps(1, end) infinite;
 }

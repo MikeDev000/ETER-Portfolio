@@ -1,0 +1,1112 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ETER — Muro Curvo 3D</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-alabaster': '#F8F7F4',
+        'ink-obsidian': '#141413',
+        'accent-terracotta': '#C84B31',
+        'hud-slate': '#64748B',
+        'stone-travertine': '#E5E2DC',
+        'primary': '#141413',
+        'on-primary': '#F8F7F4',
+        'surface': '#F8F7F4',
+        'on-surface': '#141413',
+        'surface-container': '#E5E2DC',
+        'on-surface-variant': '#141413',
+        'outline': '#E5E2DC',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '68px', letterSpacing: '-1.2px', fontWeight: '500' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.8px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'hud-fade': '240ms',
+        'card-contrast': '280ms',
+        'z-elevate': '520ms',
+        'phase-transition': '680ms',
+      },
+      transitionDelay: {
+        'hud-fade': '0ms',
+        'card-contrast': '0ms',
+        'z-elevate': '0ms',
+        'phase-transition': '0ms',
+      },
+      transitionTimingFunction: {
+        'hud-fade': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-contrast': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'z-elevate': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'phase-transition': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #F8F7F4;
+      color: #141413;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    /* Custom minimalist circular + cursor when hovering gallery cards */
+    .cursor-gallery-active {
+      cursor: none;
+    }
+    .cursor-gallery-active * {
+      cursor: none;
+    }
+    #custom-plus-cursor {
+      pointer-events: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 90;
+      transform: translate3d(-100px, -100px, 0);
+      transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 80ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* 3D Concave Panoramic Stage */
+    #gallery-stage-viewport {
+      perspective: 1350px;
+      perspective-origin: 50% 48%;
+    }
+    #gallery-cylinder {
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+    .cylinder-card {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      backface-visibility: hidden;
+      transform-style: preserve-3d;
+      transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* EntrySphere subtle breathing ring */
+    @keyframes spherePulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.45;
+      }
+      50% {
+        transform: scale(1.22);
+        opacity: 0.12;
+      }
+    }
+    .sphere-ring {
+      animation: spherePulse 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    /* Kinetic AI text cursor */
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .ai-caret {
+      animation: blinkCursor 1s steps(1, end) infinite;
+    }
+    /* Native dialog backdrop without heavy blur */
+    dialog::backdrop {
+      background-color: rgba(248, 247, 244, 0.86);
+    }
+  </style>
+</head>
+<body class="bg-bg-alabaster text-ink-obsidian font-body antialiased selection:bg-accent-terracotta selection:text-bg-alabaster">
+
+  <div id="app-root" class="min-h-[1024px] relative flex flex-col bg-bg-alabaster text-ink-obsidian overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Minimalist Custom Circular (+) Cursor for Gallery Card Hover -->
+    <div id="custom-plus-cursor" class="opacity-0 w-10 h-10 rounded-full border border-ink-obsidian bg-bg-alabaster flex items-center justify-center" aria-hidden="true">
+      <svg class="w-4 h-4 text-ink-obsidian" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25">
+        <line x1="8" y1="3" x2="8" y2="13"></line>
+        <line x1="3" y1="8" x2="13" y2="8"></line>
+      </svg>
+    </div>
+
+    <!-- Corner HUD Telemetry Frame (Persistent across Intro, Gallery, Editorial) -->
+    <header class="fixed top-0 left-0 right-0 z-40 pointer-events-none px-gutter-xl pt-gutter-lg flex items-start justify-between">
+      <!-- Top-Left HUD Corner -->
+      <div class="pointer-events-auto bg-bg-alabaster flex items-start gap-gutter-md border-l border-t border-ink-obsidian pl-gutter-md pr-gutter-sm pt-gutter-sm pb-gutter-xs">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-ink-obsidian tracking-widest uppercase">ETER // ARCHIVO</span>
+          </div>
+          <span id="hud-phase-label" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tabular-nums">FASE 02 · MURO PANORÁMICO 3D</span>
+        </div>
+      </div>
+
+      <!-- Top-Right HUD Corner: Telemetry + Dual Experience Switch -->
+      <div class="pointer-events-auto bg-bg-alabaster flex items-center gap-gutter-md border-r border-t border-ink-obsidian pr-gutter-md pl-gutter-sm pt-gutter-sm pb-gutter-xs">
+        <div class="hidden md:flex flex-col items-end gap-gutter-xs pr-gutter-sm border-r border-stone-travertine">
+          <span id="hud-coords" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">37.9715° N · 23.7257° E</span>
+          <span id="hud-telemetry" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">6 OBRAS · ARCO 130°</span>
+        </div>
+
+        <!-- Phase Return / Dual View Toggle (Visible in Gallery & Editorial) -->
+        <div id="hud-mode-controls" class="flex items-center gap-gutter-sm">
+          <button id="btn-back-lobby" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" title="Volver al Lobby IA" aria-label="Volver al Lobby IA" class="inline-flex items-center justify-center w-11 h-11 bg-bg-alabaster text-ink-obsidian border border-stone-travertine rounded-none transition-colors duration-hud-fade ease-hud-fade hover:border-ink-obsidian hover:text-accent-terracotta focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <circle cx="8" cy="8" r="4.5"></circle>
+              <circle cx="8" cy="8" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </button>
+
+          <!-- COMPONENT: button-with-icon -->
+          <button id="btn-toggle-view" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-stone-travertine rounded-none transition-colors duration-hud-fade ease-hud-fade hover:border-ink-obsidian focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta">
+            <svg id="toggle-view-icon" class="w-3.5 h-3.5 text-accent-terracotta" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <rect x="2" y="2" width="12" height="12"></rect>
+              <line x1="2" y1="6" x2="14" y2="6"></line>
+            </svg>
+            <span id="toggle-view-text" data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Vista Editorial</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- FASE 1: LOBBY DEL ANFITRIÓN IA (intro)                                -->
+    <!-- ===================================================================== -->
+    <section id="phase-intro" aria-label="Lobby del Anfitrión IA" class="hidden relative flex-1 min-h-[1024px] flex flex-col justify-between items-center px-gutter-xl py-gutter-xl transition-opacity duration-phase-transition ease-phase-transition" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- WebGL / Canvas2D 18,432 Particle Sculptural Mask Viewport -->
+      <div id="particle-stage" class="absolute inset-0 z-0 pointer-events-none"></div>
+
+      <!-- Subtle Classical Axis Crosshairs -->
+      <div class="absolute inset-0 pointer-events-none flex items-center justify-center z-0 opacity-30" aria-hidden="true">
+        <div class="w-px h-24 bg-stone-travertine"></div>
+      </div>
+
+      <!-- Top Spacer -->
+      <div class="h-16"></div>
+
+      <!-- Lower Center: EntrySphere + Kinetic AI Welcome Speech -->
+      <div class="relative z-20 flex flex-col items-center gap-gutter-lg w-full max-w-2xl mb-gutter-lg">
+        <!-- EntrySphere Minimalist Trigger -->
+        <div class="flex flex-col items-center gap-gutter-sm">
+          <button id="btn-enter-gallery" type="button" aria-label="Ingresar a la galería espacial 3D" class="group relative w-16 h-16 rounded-full flex items-center justify-center focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-accent-terracotta">
+            <span class="sphere-ring absolute inset-0 rounded-full border border-accent-terracotta"></span>
+            <span class="w-11 h-11 rounded-full bg-accent-terracotta border border-ink-obsidian flex items-center justify-center transition-transform duration-hud-fade ease-hud-fade group-hover:scale-105">
+              <span class="w-2 h-2 rounded-full bg-bg-alabaster"></span>
+            </span>
+          </button>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian bg-bg-alabaster px-gutter-md py-gutter-xs uppercase tracking-widest">Ingresar al Muro Curvo</span>
+        </div>
+
+        <!-- Kinetic AI Speech Console -->
+        <div class="w-full border-t border-b border-stone-travertine bg-bg-alabaster py-gutter-md px-gutter-lg">
+          <div class="flex items-center justify-between mb-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-wider flex items-center gap-gutter-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+              ANFITRIÓN // ETER-01
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">CANAL DE VOZ SINTÉTICA</span>
+          </div>
+          <p class="font-label text-label-lg text-ink-obsidian min-h-[44px] leading-relaxed">
+            <span id="ai-kinetic-speech" data-design-text-token="label-lg"></span><span class="ai-caret inline-block w-2 h-3.5 bg-accent-terracotta align-middle ml-1"></span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Bottom Corner HUD Brackets -->
+      <div class="fixed bottom-0 left-0 right-0 z-30 pointer-events-none px-gutter-xl pb-gutter-lg flex items-end justify-between">
+        <div class="bg-bg-alabaster border-l border-b border-ink-obsidian pl-gutter-md pr-gutter-sm pb-gutter-sm pt-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">CYBER-CLASSICAL MINIMALISM</span>
+        </div>
+        <div class="bg-bg-alabaster border-r border-b border-ink-obsidian pr-gutter-md pl-gutter-sm pb-gutter-sm pt-gutter-xs text-right">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">OPERACIÓN 100% MOUSE</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- FASE 2: MURO PANORÁMICO CURVO 2.5D/3D (gallery)                       -->
+    <!-- ===================================================================== -->
+    <main id="phase-gallery" aria-label="Muro Panorámico Curvo 3D" class="relative flex-1 min-h-[1024px] flex flex-col justify-between overflow-hidden select-none" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Center Curatorial Header -->
+      <div class="relative z-20 pt-24 px-gutter-xl flex items-baseline justify-between max-w-6xl mx-auto w-full pointer-events-none">
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-widest flex items-center gap-gutter-sm mb-gutter-xs">
+            <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+            CURADURÍA ESPACIAL · ADR-01
+          </span>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-ink-obsidian">Obras Selectas (I — VI)</h1>
+        </div>
+        <div class="hidden sm:flex flex-col items-end">
+          <span id="gallery-active-counter" data-design-text-token="label-lg" class="font-label text-label-lg text-ink-obsidian tabular-nums">OBRA III / VI</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">ARRASTRAR · RUEDA · CLIC PARA ELEVAR</span>
+        </div>
+      </div>
+
+      <!-- 3D Concave Cylinder Viewport -->
+      <div id="gallery-stage-viewport" class="relative flex-1 w-full min-h-[540px] flex items-center justify-center overflow-hidden">
+        <div id="gallery-cylinder" class="relative w-full h-[460px] flex items-center justify-center">
+          <!-- Cards injected dynamically into concave cylinder arc -->
+        </div>
+      </div>
+
+      <!-- Minimalist Lateral Controls (< and >) + Bottom Telemetry -->
+      <div class="relative z-30 px-gutter-xl pb-gutter-xl flex items-center justify-between max-w-6xl mx-auto w-full">
+        <div class="flex items-center gap-gutter-sm">
+          <!-- COMPONENT: button-icon -->
+          <button id="btn-prev-work" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Desplazar muro a la obra anterior" class="inline-flex items-center justify-center w-11 h-11 bg-bg-alabaster text-ink-obsidian border border-stone-travertine rounded-none transition-colors duration-hud-fade ease-hud-fade hover:border-ink-obsidian hover:text-accent-terracotta focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta">
+            <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <path d="M10 3L5 8L10 13"></path>
+            </svg>
+          </button>
+
+          <button id="btn-next-work" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Desplazar muro a la obra siguiente" class="inline-flex items-center justify-center w-11 h-11 bg-bg-alabaster text-ink-obsidian border border-stone-travertine rounded-none transition-colors duration-hud-fade ease-hud-fade hover:border-ink-obsidian hover:text-accent-terracotta focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta">
+            <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <path d="M6 3L11 8L6 13"></path>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Subtle Arc Progress Indicator -->
+        <div class="hidden md:flex items-center gap-gutter-md">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">EJE Z: REPOSO</span>
+          <div class="w-40 h-px bg-stone-travertine relative">
+            <div id="gallery-arc-indicator" class="absolute top-0 left-0 h-px bg-accent-terracotta transition-transform duration-hud-fade ease-hud-fade" style="width: 28px;"></div>
+          </div>
+          <span id="gallery-angle-readout" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">0.0°</span>
+        </div>
+
+        <div class="text-right">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">CLIC EN OBRA · INSPECCIÓN</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- FASE 3: VISTA EDITORIAL PLANA (editorial)                             -->
+    <!-- ===================================================================== -->
+    <section id="phase-editorial" aria-label="Vista Editorial Plana" class="hidden relative flex-1 min-h-[1024px] pt-28 pb-section px-gutter-xl max-w-6xl mx-auto w-full" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <header class="border-b border-ink-obsidian pb-gutter-lg mb-gutter-xl flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-accent-terracotta uppercase tracking-widest block mb-gutter-xs">CATÁLOGO RAZONADO · 2024—2026</span>
+          <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-ink-obsidian">Archivo Editorial ETER</h1>
+        </div>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-hud-slate max-w-md text-pretty">
+          Índice plano de las seis obras exhibidas en el muro curvo. Misma curaduría, tipografía y ficha técnica sin proyección espacial.
+        </p>
+      </header>
+
+      <div id="editorial-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-xl items-stretch">
+        <!-- Editorial cards populated cleanly from the shared WORKS dataset -->
+      </div>
+
+      <footer class="mt-section pt-gutter-lg border-t border-stone-travertine flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-md">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-hud-slate">ETER · DIRECCIÓN TÉCNICA &amp; ARTE COMPUTACIONAL</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-hud-slate tabular-nums">6 OBRAS INDEXADAS · ALABASTRO #F8F7F4</span>
+      </footer>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- FICHA TÉCNICA MODAL (ProjectDetailModal)                              -->
+    <!-- ===================================================================== -->
+    <dialog id="project-detail-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="modal-work-title" aria-describedby="modal-work-category modal-work-desc" class="bg-bg-alabaster text-ink-obsidian border border-ink-obsidian rounded-none p-0 max-w-3xl w-[92vw] m-auto">
+      <div class="grid grid-cols-1 md:grid-cols-12">
+        <!-- Left Artwork Plate -->
+        <div class="md:col-span-5 bg-stone-travertine border-b md:border-b-0 md:border-r border-stone-travertine">
+          <img id="modal-work-image" src="https://lh3.googleusercontent.com/aida/ALJJyrCzPJuFyI0LHshQMYs1NsGxwDYeiXCv2A0dtRFMPXaEhWlKD3KhdQfAQih8AzgYalz28YiJfzz37ojGPB1IM2D1j78brwbuw3qcgiULSiLwqHBkrFkKU54uV3BfB1fZOEi5ojtRzjhziZfHTmXfOCF45gKI2uYuHVDY0RZbbvCJraU0ZAQ0rMdg8-cIpvX9fR8taiMxyzs9ZCmUDcoST7HyyNGqRqBhMP8kecQbSQVg6U4znq2trV4J7j4" alt class="w-full h-64 md:h-full object-cover">
+        </div>
+
+        <!-- Right Technical Specification -->
+        <div class="md:col-span-7 p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+          <div>
+            <header class="flex items-start justify-between border-b border-stone-travertine pb-gutter-md mb-gutter-lg">
+              <div>
+                <p id="modal-work-category" data-design-text-token="label-md" class="font-label text-label-md text-accent-terracotta uppercase tracking-wider mb-gutter-xs"></p>
+                <h2 id="modal-work-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-ink-obsidian"></h2>
+              </div>
+              <button id="btn-close-modal" type="button" aria-label="Cerrar ficha técnica" class="w-9 h-9 inline-flex items-center justify-center border border-stone-travertine text-ink-obsidian hover:border-ink-obsidian hover:text-accent-terracotta transition-colors duration-hud-fade">
+                <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+                  <line x1="3" y1="3" x2="13" y2="13"></line>
+                  <line x1="13" y1="3" x2="3" y2="13"></line>
+                </svg>
+              </button>
+            </header>
+
+            <p id="modal-work-desc" data-design-text-token="body-lg" class="font-body text-body-lg text-ink-obsidian mb-gutter-lg text-pretty"></p>
+
+            <dl class="grid grid-cols-2 gap-gutter-md border-t border-stone-travertine pt-gutter-md">
+              <div>
+                <dt data-design-text-token="label-md" class="font-label text-label-md text-hud-slate uppercase">AÑO</dt>
+                <dd id="modal-work-year" data-design-text-token="label-lg" class="font-label text-label-lg text-ink-obsidian tabular-nums mt-gutter-xs"></dd>
+              </div>
+              <div>
+                <dt data-design-text-token="label-md" class="font-label text-label-md text-hud-slate uppercase">COORDENADAS</dt>
+                <dd id="modal-work-coords" data-design-text-token="label-lg" class="font-label text-label-lg text-ink-obsidian tabular-nums mt-gutter-xs"></dd>
+              </div>
+              <div class="col-span-2">
+                <dt data-design-text-token="label-md" class="font-label text-label-md text-hud-slate uppercase">ARQUITECTURA &amp; STACK</dt>
+                <dd id="modal-work-stack" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian mt-gutter-xs"></dd>
+              </div>
+            </dl>
+          </div>
+
+          <footer class="flex items-center justify-between border-t border-stone-travertine pt-gutter-md">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-hud-slate uppercase">EJE Z: ELEVADO</span>
+            <button id="btn-modal-return" type="button" class="px-gutter-lg py-gutter-sm bg-ink-obsidian text-bg-alabaster border border-ink-obsidian hover:bg-accent-terracotta hover:border-accent-terracotta transition-colors duration-hud-fade ease-hud-fade">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Regresar al Muro</span>
+            </button>
+          </footer>
+        </div>
+      </div>
+    </dialog>
+
+  </div>
+
+  <script data-stitch-original-script="72655ba62b498921===../../images/work_01_monolith.jpg|||4f582ca44c1c4696===../../images/work_02_helios.jpg|||f7a5bfbb2d574fd7===../../images/work_03_agora.jpg|||614e54fe2896485f===../../images/work_04_chronos.jpg|||80e7993eefbd8bfd===../../images/work_05_vesta.jpg|||2167d99865a2a599===../../images/work_06_aether.jpg">
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. SHARED CURATED DATASET (Works I - VI)
+      // =========================================================================
+      var WORKS = [
+        {
+          id: 'obra-01',
+          roman: 'I',
+          title: 'Monolito Sintético',
+          discipline: 'Arquitectura Generativa & GLSL',
+          year: '2026',
+          coords: '37.9715° N · 23.7257° E',
+          stack: 'THREE.JS · CUSTOM SDF SHADERS · WEBGL2',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrCzPJuFyI0LHshQMYs1NsGxwDYeiXCv2A0dtRFMPXaEhWlKD3KhdQfAQih8AzgYalz28YiJfzz37ojGPB1IM2D1j78brwbuw3qcgiULSiLwqHBkrFkKU54uV3BfB1fZOEi5ojtRzjhziZfHTmXfOCF45gKI2uYuHVDY0RZbbvCJraU0ZAQ0rMdg8-cIpvX9fR8taiMxyzs9ZCmUDcoST7HyyNGqRqBhMP8kecQbSQVg6U4znq2trV4J7j4',
+          summary: 'Estudio espacial sobre proporciones dóricas traducidas a campos de distancia firmados (SDF) en tiempo real. La geometría mineral reacciona a la luz rasante sin mallas poligonales tradicionales.'
+        },
+        {
+          id: 'obra-02',
+          roman: 'II',
+          title: 'Telemetría Helios',
+          discipline: 'Sistema Espacial de Observación',
+          year: '2025',
+          coords: '40.4168° N · 03.7038° W',
+          stack: 'WEBGPU · TYPESCRIPT · D3 TELEMETRY',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrAsbZyJ9MYdQlL6kZkkWue7Qil9yTLCgga3zVCieWOLssUvfaEIV1VmeTs1JD6dTDCpYWLmHlTX5KIk7i1J7cgHu75OMvakYzBOYtvdLfZIgWcWscT0ZnDvoqOZMxoKNsq6CoLAR2IcoPDzIFYz3FPZRJktXTwIbP0YyUzGa0P1kX2JvHORgRvTzpw7O78zhQjlNkHrXDNo4u-l1x52U_qpfcVj04XHBfWaGE2Y6M2zoKnOP680QNM',
+          summary: 'Instrumento digital de precisión inspirado en astrolabios clásicos y consolas clínicas de telemetría. Procesa efemérides solares y trayectorias orbitales a 120 Hz sobre papel digital de alabastro.'
+        },
+        {
+          id: 'obra-03',
+          roman: 'III',
+          title: 'Ágora Neural',
+          discipline: 'Visualización de Grafos & WebGPU',
+          year: '2025',
+          coords: '37.9755° N · 23.7225° E',
+          stack: 'COMPUTE SHADERS · INSTANCED MESH · GLSL',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrBXjsPcDENCH6AWfqCD2seS7EFJ_F_-5pyGjIeb-Bje4q2xG0Nf6QSpfXUMMmn6hinEgPYgRdfznWfF6v7NtoGnSnkkl4-7bp2zSfccprvHwMw-E4unoi_76bNo37rBU1lT_2bAyzGGLLoZtP-WYA1pHr8p8cn8E2d8c231IF665tFWUDGWPR3mO1lYCJrn3X_6B2CibpR0-HdKGKtX8Ahvs_qrajhK-LLLcVKm5LVgQj6AucGA',
+          summary: 'Cartografía arquitectónica de redes semánticas dispuestas como columnatas clásicas. Permite recorrer 50,000 nodos interconectados con amortiguación física y cero saturación visual.'
+        },
+        {
+          id: 'obra-04',
+          roman: 'IV',
+          title: 'Cronos Óptico',
+          discipline: 'Motor Tipográfico Cinético',
+          year: '2024',
+          coords: '45.4642° N · 09.1900° E',
+          stack: 'MSDF TEXT · MAATH DAMPING · CANVAS 2D',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrD39kvMCuC03QPYOK0m3EOYXoMQt0wUmBXuN2ZzVYc9Rd1N2t4ekQdLYNhruQUHdPZyM-3MUBPVbYr0EyI0i_dqTNhsD48ZaQC15YB0uP4K_sawrmoqBnREUIDYfCmSKyqzef__YPFrBLo0aLWckc2iBqCrm0DVbAFAL5bHrkZLvOrcut61SFPXCJCxxQJdJC3Ar31LvzZXlBI9E4HUWg-9zZeD5ANQtOMUHseyMkK2PWMOm_ZB2zvGQA',
+          summary: 'Escultura tipográfica suspendida que sincroniza glifos serif romanos con métricas temporales de alta resolución. Cada carácter conserva nitidez vectorial bajo rotación espacial.'
+        },
+        {
+          id: 'obra-05',
+          roman: 'V',
+          title: 'Vesta Acústica',
+          discipline: 'Síntesis Espacial & WebAudio 3D',
+          year: '2024',
+          coords: '41.9028° N · 12.4964° E',
+          stack: 'WEBAUDIO HRTF · RAYMARCHING · GLSL',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrD3vYXd_muGQhQGDqHuE4glkijRRjGQ8Nm9D4Ij65_wfenEno9bUGQJ3SNpTfJxMWg83KSdPFcPm5eaY4UsBe_h2Dg6CJmLfNjRnkIFsEyK1rfHZ3wm-8JqNowHT8Y2EMO_rcESrc9PDqG4bnEOEYCyVNUEM32XpI5rYz0Qoyq8piPsvmdk9Rcb4QIW8K6eCun--C36-2xOF1jJtSlN95aEUnE2KdMUDsvwN34q2z5TiZTlk9IE',
+          summary: 'Cámara de resonancia virtual que modela la reflexión acústica en piedra travertina. La posición del cursor modula armónicos binaurales en tiempo real.'
+        },
+        {
+          id: 'obra-06',
+          roman: 'VI',
+          title: 'Archivo Éter',
+          discipline: 'Instalación Museográfica Interactiva',
+          year: '2024',
+          coords: '48.8566° N · 02.3522° E',
+          stack: 'POINT CLOUD · LIDAR · THREE.JS',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrD7thyJ1tSaQeK8b7-Am9MsV5GjW4HaGS5oltzMo8YMN0TOprzPSYpWyHXuN6Jx8pp5qyiZC59Mi7D4fYWpQKz-8B2NMVX20q3xBS-46TlUzwN-ZJdLP9Rud6em8z1SkIZz3PMg2XkQhriC03da0nfGEbfyYji-Ox5dLKWfjKW2MyYv4wmvhXvT5lnn7O-cK-G4H8bXTh2wWXRSzjvNoZBGGxY48d-0yJgKWdOyv4k-7YDj3X1WznXA',
+          summary: 'Digitalización fotogramétrica y escaneo LiDAR de fragmentos escultóricos clásicos reconstruidos mediante nubes de partículas de alta densidad y planos láser de terracota.'
+        }
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE
+      // =========================================================================
+      var state = {
+        phase: 'gallery', // 'intro' | 'gallery' | 'editorial'
+        selectedWorkId: null,
+        mouseNormX: 0,
+        mouseNormY: 0,
+        // Gallery cylinder physics
+        targetScrollDeg: 0,
+        currentScrollDeg: 0,
+        tiltX: 0,
+        tiltY: 0,
+        isDragging: false,
+        dragStartX: 0,
+        dragStartScrollDeg: 0,
+        dragMoved: false
+      };
+
+      // DOM References
+      var phaseIntro = document.getElementById('phase-intro');
+      var phaseGallery = document.getElementById('phase-gallery');
+      var phaseEditorial = document.getElementById('phase-editorial');
+      var hudPhaseLabel = document.getElementById('hud-phase-label');
+      var hudModeControls = document.getElementById('hud-mode-controls');
+      var btnEnterGallery = document.getElementById('btn-enter-gallery');
+      var btnBackLobby = document.getElementById('btn-back-lobby');
+      var btnToggleView = document.getElementById('btn-toggle-view');
+      var toggleViewText = document.getElementById('toggle-view-text');
+      var galleryCylinder = document.getElementById('gallery-cylinder');
+      var galleryStageViewport = document.getElementById('gallery-stage-viewport');
+      var customPlusCursor = document.getElementById('custom-plus-cursor');
+      var galleryActiveCounter = document.getElementById('gallery-active-counter');
+      var galleryAngleReadout = document.getElementById('gallery-angle-readout');
+      var galleryArcIndicator = document.getElementById('gallery-arc-indicator');
+      var btnPrevWork = document.getElementById('btn-prev-work');
+      var btnNextWork = document.getElementById('btn-next-work');
+      var editorialGrid = document.getElementById('editorial-grid');
+      var modal = document.getElementById('project-detail-modal');
+      var btnCloseModal = document.getElementById('btn-close-modal');
+      var btnModalReturn = document.getElementById('btn-modal-return');
+
+      // =========================================================================
+      // 3. FASE 1: SCULPTURAL PARTICLE MASK (18,432 Particles in Three.js + Fallback)
+      // =========================================================================
+      var particleCount = 18432;
+      var particleAnimId = null;
+
+      function generateSculpturalMaskData(count) {
+        var positions = new Float32Array(count * 3);
+        var basePositions = new Float32Array(count * 3);
+        var colors = new Float32Array(count * 3);
+        var phases = new Float32Array(count);
+        var isAccent = new Uint8Array(count);
+
+        // Obsidian #141413 and Terracotta #C84B31
+        var obsR = 0.078, obsG = 0.078, obsB = 0.075;
+        var terR = 0.784, terG = 0.294, terB = 0.192;
+
+        for (var i = 0; i < count; i++) {
+          // Classical mask/bust parametric distribution
+          var u = (Math.random() - 0.5) * 2.0; // -1 to 1 horizontal
+          var v = (Math.random() - 0.5) * 2.0; // -1 to 1 vertical
+
+          // Sculptural head & neck silhouette mask
+          var theta = u * Math.PI * 0.46; // front hemisphere
+          var phi = (v * 0.5 + 0.5) * Math.PI * 0.85 + 0.12;
+
+          var rx = 0.86;
+          var ry = 1.15;
+          var rz = 0.74;
+
+          // Taper jaw & chin
+          if (v < -0.15) {
+            var jawFactor = Math.min(1, (-v - 0.15) / 0.85);
+            rx *= (1.0 - 0.36 * jawFactor);
+          }
+
+          var x = rx * Math.sin(phi) * Math.sin(theta);
+          var y = ry * Math.cos(phi) + 0.06;
+          var z = rz * Math.sin(phi) * Math.cos(theta);
+
+          // Classical facial relief features
+          // 1. Brow ridge
+          var browDist = Math.exp(-Math.pow((y - 0.25) * 6.0, 2)) * Math.exp(-Math.pow(x * 1.6, 2));
+          z += browDist * 0.15;
+
+          // 2. Eye sockets (recessed)
+          var eyeL = Math.exp(-Math.pow((x + 0.27) * 6.5, 2) - Math.pow((y - 0.12) * 7.5, 2));
+          var eyeR = Math.exp(-Math.pow((x - 0.27) * 6.5, 2) - Math.pow((y - 0.12) * 7.5, 2));
+          z -= (eyeL + eyeR) * 0.22;
+
+          // 3. Classical Greek nose bridge
+          var nose = Math.exp(-Math.pow(x * 9.0, 2)) * Math.exp(-Math.pow((y + 0.04) * 3.0, 2));
+          z += nose * 0.28;
+
+          // 4. Cheekbones
+          var cheekL = Math.exp(-Math.pow((x + 0.38) * 4.2, 2) - Math.pow((y + 0.11) * 4.8, 2));
+          var cheekR = Math.exp(-Math.pow((x - 0.38) * 4.2, 2) - Math.pow((y + 0.11) * 4.8, 2));
+          z += (cheekL + cheekR) * 0.12;
+
+          // 5. Lips & chin cleft
+          var lips = Math.exp(-Math.pow(x * 5.0, 2) - Math.pow((y + 0.40) * 10.0, 2));
+          z += lips * 0.10;
+
+          // 12% Terracotta displaced telemetry particles
+          var accent = Math.random() < 0.12 ? 1 : 0;
+          if (accent) {
+            var disp = 0.05 + Math.random() * 0.16;
+            x += x * disp * 0.4;
+            y += (Math.random() - 0.5) * 0.04;
+            z += disp;
+          }
+
+          var idx = i * 3;
+          positions[idx] = x;
+          positions[idx + 1] = y;
+          positions[idx + 2] = z;
+
+          basePositions[idx] = x;
+          basePositions[idx + 1] = y;
+          basePositions[idx + 2] = z;
+
+          colors[idx] = accent ? terR : obsR;
+          colors[idx + 1] = accent ? terG : obsG;
+          colors[idx + 2] = accent ? terB : obsB;
+
+          phases[i] = Math.random() * Math.PI * 2;
+          isAccent[i] = accent;
+        }
+
+        return {
+          positions: positions,
+          basePositions: basePositions,
+          colors: colors,
+          phases: phases,
+          isAccent: isAccent
+        };
+      }
+
+      function initParticleLobby() {
+        var container = document.getElementById('particle-stage');
+        if (!container) return;
+
+        var data = generateSculpturalMaskData(particleCount);
+        var width = window.innerWidth || 1280;
+        var height = window.innerHeight || 800;
+
+        // Try Three.js WebGLRenderer first; fallback gracefully to 2D projected particles if WebGL is disabled
+        var useWebGL = typeof THREE !== 'undefined';
+        var renderer = null;
+        var scene = null;
+        var camera = null;
+        var points = null;
+        var geometry = null;
+
+        if (useWebGL) {
+          try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(width, height);
+            renderer.setClearColor(0xF8F7F4, 1);
+            container.appendChild(renderer.domElement);
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0xF8F7F4, 0.085);
+
+            camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+            camera.position.set(0, -0.15, 6.4);
+
+            geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+
+            var material = new THREE.PointsMaterial({
+              size: 0.025,
+              vertexColors: true,
+              transparent: true,
+              opacity: 0.92,
+              sizeAttenuation: true
+            });
+
+            points = new THREE.Points(geometry, material);
+            points.position.y = 0.52;
+            scene.add(points);
+          } catch (e) {
+            useWebGL = false;
+            if (renderer && renderer.domElement && renderer.domElement.parentNode) {
+              renderer.domElement.parentNode.removeChild(renderer.domElement);
+            }
+          }
+        }
+
+        // Canvas2D 3D projection fallback (guarantees 18,432 particles even without WebGL)
+        var canvas2d = null;
+        var ctx = null;
+        if (!useWebGL) {
+          canvas2d = document.createElement('canvas');
+          canvas2d.width = width;
+          canvas2d.height = height;
+          canvas2d.style.width = '100%';
+          canvas2d.style.height = '100%';
+          container.appendChild(canvas2d);
+          ctx = canvas2d.getContext('2d');
+        }
+
+        window.addEventListener('resize', function () {
+          var w = window.innerWidth || 1280;
+          var h = window.innerHeight || 800;
+          if (useWebGL && renderer && camera) {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+          } else if (canvas2d) {
+            canvas2d.width = w;
+            canvas2d.height = h;
+          }
+        });
+
+        var rotY = 0;
+        var rotX = 0;
+        var startTime = performance.now();
+
+        function animateParticles(now) {
+          particleAnimId = requestAnimationFrame(animateParticles);
+          if (state.phase !== 'intro') return;
+
+          var t = (now - startTime) * 0.001;
+          // Smooth damped cursor parallax
+          var targetRotY = state.mouseNormX * 0.28;
+          var targetRotX = -state.mouseNormY * 0.16;
+          rotY += (targetRotY - rotY) * 0.055;
+          rotX += (targetRotX - rotX) * 0.055;
+
+          var breath = Math.sin(t * 1.15) * 0.024;
+
+          if (useWebGL && points && geometry) {
+            var posArr = geometry.attributes.position.array;
+            for (var i = 0; i < particleCount; i++) {
+              var idx = i * 3;
+              var bx = data.basePositions[idx];
+              var by = data.basePositions[idx + 1];
+              var bz = data.basePositions[idx + 2];
+              var ph = data.phases[i];
+
+              var micro = data.isAccent[i] ? Math.sin(t * 1.8 + ph) * 0.032 : Math.sin(t * 0.9 + ph) * 0.008;
+              posArr[idx] = bx * (1 + breath) + micro * 0.3;
+              posArr[idx + 1] = by * (1 + breath) + Math.cos(t * 0.8 + ph) * 0.006;
+              posArr[idx + 2] = bz * (1 + breath) + micro;
+            }
+            geometry.attributes.position.needsUpdate = true;
+            points.rotation.y = rotY + Math.sin(t * 0.35) * 0.04;
+            points.rotation.x = rotX;
+            renderer.render(scene, camera);
+          } else if (ctx && canvas2d) {
+            var cw = canvas2d.width;
+            var ch = canvas2d.height;
+            ctx.fillStyle = '#F8F7F4';
+            ctx.fillRect(0, 0, cw, ch);
+
+            var cosY = Math.cos(rotY);
+            var sinY = Math.sin(rotY);
+            var scale = Math.min(cw, ch) * 0.21;
+            var cx = cw * 0.5;
+            var cy = ch * 0.42;
+
+            for (var j = 0; j < particleCount; j += 2) {
+              var jdx = j * 3;
+              var px = data.basePositions[jdx] * (1 + breath);
+              var py = data.basePositions[jdx + 1] * (1 + breath);
+              var pz = data.basePositions[jdx + 2] * (1 + breath);
+
+              var rx = px * cosY - pz * sinY;
+              var rz = px * sinY + pz * cosY;
+              var persp = 4.5 / (4.5 - rz);
+              var sx = cx + rx * scale * persp;
+              var sy = cy - py * scale * persp;
+
+              ctx.fillStyle = data.isAccent[j] ? '#C84B31' : '#141413';
+              ctx.fillRect(sx, sy, 1.4, 1.4);
+            }
+          }
+        }
+
+        particleAnimId = requestAnimationFrame(animateParticles);
+      }
+
+      // Kinetic AI Speech Typing
+      function startKineticSpeech() {
+        var el = document.getElementById('ai-kinetic-speech');
+        if (!el) return;
+        var message = 'Bienvenido al archivo espacial ETER. Cada obra ha sido dispuesta sobre un plano curvo de alabastro para su inspección silenciosa.';
+        var idx = 0;
+        el.textContent = '';
+
+        function typeNext() {
+          if (idx <= message.length) {
+            el.textContent = message.slice(0, idx);
+            idx++;
+            setTimeout(typeNext, idx < 20 ? 28 : 22);
+          }
+        }
+        setTimeout(typeNext, 260);
+      }
+
+      // =========================================================================
+      // 4. FASE 2: CONCAVE CURVED WALL (Muro Panorámico Curvo 2.5D/3D)
+      // =========================================================================
+      var ARC_STEP_DEG = 26; // Degrees between each curated work along the concave cylinder
+      var CYLINDER_RADIUS = 920; // px
+      var cardElements = [];
+
+      function buildCurvedGallery() {
+        galleryCylinder.innerHTML = '';
+        cardElements = [];
+
+        WORKS.forEach(function (work, index) {
+          var baseAngleDeg = (index - (WORKS.length - 1) / 2) * ARC_STEP_DEG;
+
+          var card = document.createElement('article');
+          card.setAttribute('data-work-id', work.id);
+          card.setAttribute('data-index', String(index));
+          card.setAttribute('data-base-angle', String(baseAngleDeg));
+          card.setAttribute('data-component-id', 'card-interactive');
+          card.setAttribute('data-component-type', 'card');
+          card.setAttribute('data-component-variant', 'interactive');
+          card.setAttribute('tabindex', '0');
+          card.setAttribute('role', 'button');
+          card.setAttribute('aria-label', 'Inspeccionar obra ' + work.roman + ': ' + work.title);
+
+          // Strict: hover changes border contrast ONLY, NEVER elevates Z!
+          card.className = 'cylinder-card group w-72 bg-bg-alabaster border border-stone-travertine rounded-none p-gutter-md flex flex-col gap-gutter-md hover:border-ink-obsidian focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta';
+
+          card.innerHTML =
+            '<header class="flex items-baseline justify-between border-b border-stone-travertine pb-gutter-xs">' +
+              '<span data-design-text-token="label-lg" class="font-label text-label-lg text-ink-obsidian font-medium flex items-center gap-gutter-xs"><span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>' + work.roman + '</span>' +
+              '<span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">' + work.year + '</span>' +
+            '</header>' +
+            '<div class="aspect-[3/4] w-full overflow-hidden bg-stone-travertine">' +
+              '<img src="' + work.image + '" alt="' + work.title + '" class="w-full h-full object-cover pointer-events-none" />' +
+            '</div>' +
+            '<div class="flex flex-col gap-gutter-xs">' +
+              '<h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-ink-obsidian leading-tight">' + work.title + '</h2>' +
+              '<p data-design-text-token="body-md" class="font-body text-body-md text-ink-obsidian">' + work.discipline + '</p>' +
+            '</div>';
+
+          // Hover -> Circular (+) cursor only, NO Z elevation
+          card.addEventListener('mouseenter', function () {
+            if (state.phase !== 'gallery') return;
+            document.body.classList.add('cursor-gallery-active');
+            customPlusCursor.style.opacity = '1';
+          });
+          card.addEventListener('mouseleave', function () {
+            document.body.classList.remove('cursor-gallery-active');
+            customPlusCursor.style.opacity = '0';
+          });
+
+          // Click -> Z-axis elevation + dim adjacent cards + open ProjectDetailModal
+          card.addEventListener('click', function () {
+            if (state.dragMoved) return;
+            openWorkDetail(work.id, baseAngleDeg);
+          });
+          card.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openWorkDetail(work.id, baseAngleDeg);
+            }
+          });
+
+          galleryCylinder.appendChild(card);
+          cardElements.push({ el: card, work: work, baseAngleDeg: baseAngleDeg, zOffset: 0, targetZOffset: 0 });
+        });
+      }
+
+      function updateGalleryLoop() {
+        requestAnimationFrame(updateGalleryLoop);
+        if (state.phase !== 'gallery') return;
+
+        // Clamp horizontal scroll within curated arc bounds
+        var maxArc = ((WORKS.length - 1) / 2) * ARC_STEP_DEG;
+        if (state.targetScrollDeg < -maxArc) state.targetScrollDeg = -maxArc;
+        if (state.targetScrollDeg > maxArc) state.targetScrollDeg = maxArc;
+
+        // Smooth physical damping (lerp)
+        state.currentScrollDeg += (state.targetScrollDeg - state.currentScrollDeg) * 0.085;
+
+        // mousemove = 3D spatial parallax/tilt ONLY
+        var targetTiltY = state.mouseNormX * 4.5;
+        var targetTiltX = -state.mouseNormY * 3.2;
+        state.tiltY += (targetTiltY - state.tiltY) * 0.07;
+        state.tiltX += (targetTiltX - state.tiltX) * 0.07;
+
+        // Position each card along the concave cylinder wall
+        for (var i = 0; i < cardElements.length; i++) {
+          var item = cardElements[i];
+          var isSelected = state.selectedWorkId === item.work.id;
+
+          // Only clicked card elevates in Z axis (+240px toward camera)
+          item.targetZOffset = isSelected ? 240 : 0;
+          item.zOffset += (item.targetZOffset - item.zOffset) * 0.1;
+
+          var angleDeg = item.baseAngleDeg - state.currentScrollDeg;
+          var angleRad = angleDeg * (Math.PI / 180);
+
+          // Concave arc coordinates: center at (0, 0, +CYLINDER_RADIUS), cards sit at -Z curving toward viewer
+          var x = Math.sin(angleRad) * CYLINDER_RADIUS;
+          var z = (Math.cos(angleRad) - 1) * CYLINDER_RADIUS * -0.55 - 120 + item.zOffset;
+          var rotY = -angleDeg * 0.85;
+
+          item.el.style.transform =
+            'translate3d(-50%, -50%, 0) ' +
+            'translate3d(' + x.toFixed(2) + 'px, 0px, ' + z.toFixed(2) + 'px) ' +
+            'rotateY(' + (rotY + state.tiltY * 0.35).toFixed(2) + 'deg) ' +
+            'rotateX(' + (state.tiltX * 0.35).toFixed(2) + 'deg)';
+
+          // Dim adjacent cards only when one card is elevated in Z
+          if (state.selectedWorkId) {
+            item.el.style.opacity = isSelected ? '1' : '0.32';
+            item.el.style.zIndex = isSelected ? '30' : '10';
+          } else {
+            item.el.style.opacity = '1';
+            item.el.style.zIndex = String(Math.round(100 - Math.abs(angleDeg)));
+          }
+        }
+
+        // Update HUD telemetry readouts
+        if (galleryAngleReadout) {
+          galleryAngleReadout.textContent = state.currentScrollDeg.toFixed(1) + '°';
+        }
+        if (galleryArcIndicator) {
+          var norm = (state.currentScrollDeg + maxArc) / (maxArc * 2 || 1);
+          var travel = norm * 132;
+          galleryArcIndicator.style.transform = 'translateX(' + travel.toFixed(1) + 'px)';
+        }
+        if (galleryActiveCounter) {
+          var closestIdx = Math.round((state.currentScrollDeg + maxArc) / ARC_STEP_DEG);
+          closestIdx = Math.max(0, Math.min(WORKS.length - 1, closestIdx));
+          galleryActiveCounter.textContent = 'OBRA ' + WORKS[closestIdx].roman + ' / VI';
+        }
+      }
+
+      // =========================================================================
+      // 5. FASE 3: EDITORIAL VIEW (Flat Curated Grid)
+      // =========================================================================
+      function buildEditorialView() {
+        editorialGrid.innerHTML = '';
+        WORKS.forEach(function (work) {
+          var card = document.createElement('article');
+          card.setAttribute('data-component-id', 'card-action');
+          card.setAttribute('data-component-type', 'card');
+          card.setAttribute('data-component-variant', 'action');
+          card.className = 'bg-bg-alabaster border border-stone-travertine rounded-none p-gutter-md flex flex-col justify-between gap-gutter-md h-full transition-colors duration-card-contrast ease-card-contrast hover:border-ink-obsidian';
+
+          card.innerHTML =
+            '<div class="flex flex-col gap-gutter-md">' +
+              '<header class="flex items-baseline justify-between border-b border-stone-travertine pb-gutter-sm">' +
+                '<h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-ink-obsidian">' + work.roman + ' · ' + work.title + '</h2>' +
+                '<span data-design-text-token="label-md" class="font-label text-label-md text-hud-slate tabular-nums">' + work.year + '</span>' +
+              '</header>' +
+              '<div class="aspect-[3/4] w-full overflow-hidden bg-stone-travertine">' +
+                '<img src="' + work.image + '" alt="' + work.title + '" class="w-full h-full object-cover" />' +
+              '</div>' +
+              '<p data-design-text-token="body-md" class="font-body text-body-md text-hud-slate text-pretty">' + work.summary + '</p>' +
+            '</div>' +
+            '<footer class="pt-gutter-sm border-t border-stone-travertine flex items-center justify-between">' +
+              '<span data-design-text-token="label-md" class="font-label text-label-md text-hud-slate">' + work.discipline + '</span>' +
+              '<button type="button" data-open-work="' + work.id + '" class="font-label text-label-md text-accent-terracotta uppercase tracking-wider hover:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta">' +
+                '<span data-design-text-token="label-md">Ficha</span>' +
+              '</button>' +
+            '</footer>';
+
+          card.querySelector('[data-open-work]').addEventListener('click', function () {
+            openWorkDetail(work.id, null);
+          });
+
+          editorialGrid.appendChild(card);
+        });
+      }
+
+      // =========================================================================
+      // 6. PROJECT DETAIL MODAL & Z-ELEVATION COORDINATION
+      // =========================================================================
+      function openWorkDetail(workId, baseAngleDeg) {
+        var work = WORKS.find(function (w) { return w.id === workId; });
+        if (!work) return;
+
+        state.selectedWorkId = workId;
+        if (typeof baseAngleDeg === 'number') {
+          state.targetScrollDeg = baseAngleDeg;
+        }
+
+        document.getElementById('modal-work-image').src = work.image;
+        document.getElementById('modal-work-image').alt = work.title;
+        document.getElementById('modal-work-category').textContent = 'Obra ' + work.roman + ' · ' + work.discipline;
+        document.getElementById('modal-work-title').textContent = work.title;
+        document.getElementById('modal-work-desc').textContent = work.summary;
+        document.getElementById('modal-work-year').textContent = work.year;
+        document.getElementById('modal-work-coords').textContent = work.coords;
+        document.getElementById('modal-work-stack').textContent = work.stack;
+
+        document.body.classList.remove('cursor-gallery-active');
+        customPlusCursor.style.opacity = '0';
+
+        if (typeof modal.showModal === 'function') {
+          modal.showModal();
+        } else {
+          modal.setAttribute('open', '');
+        }
+      }
+
+      function closeWorkDetail() {
+        state.selectedWorkId = null;
+        if (typeof modal.close === 'function') {
+          modal.close();
+        } else {
+          modal.removeAttribute('open');
+        }
+      }
+
+      btnCloseModal.addEventListener('click', closeWorkDetail);
+      btnModalReturn.addEventListener('click', closeWorkDetail);
+      modal.addEventListener('cancel', function () {
+        state.selectedWorkId = null;
+      });
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeWorkDetail();
+      });
+
+      // =========================================================================
+      // 7. PHASE TRANSITIONS & GLOBAL MOUSE INTERACTION
+      // =========================================================================
+      function setPhase(nextPhase) {
+        state.phase = nextPhase;
+        state.selectedWorkId = null;
+        document.body.classList.remove('cursor-gallery-active');
+        customPlusCursor.style.opacity = '0';
+
+        phaseIntro.classList.add('hidden');
+        phaseGallery.classList.add('hidden');
+        phaseEditorial.classList.add('hidden');
+
+        if (nextPhase === 'intro') {
+          phaseIntro.classList.remove('hidden');
+          hudModeControls.classList.add('hidden');
+          hudPhaseLabel.textContent = 'FASE 01 · LOBBY ANFITRIÓN IA';
+        } else if (nextPhase === 'gallery') {
+          phaseGallery.classList.remove('hidden');
+          hudModeControls.classList.remove('hidden');
+          hudModeControls.classList.add('flex');
+          hudPhaseLabel.textContent = 'FASE 02 · MURO PANORÁMICO 3D';
+          toggleViewText.textContent = 'Vista Editorial';
+        } else if (nextPhase === 'editorial') {
+          phaseEditorial.classList.remove('hidden');
+          hudModeControls.classList.remove('hidden');
+          hudModeControls.classList.add('flex');
+          hudPhaseLabel.textContent = 'FASE 03 · VISTA EDITORIAL PLANA';
+          toggleViewText.textContent = 'Muro Espacial 3D';
+        }
+      }
+
+      btnEnterGallery.addEventListener('click', function () {
+        setPhase('gallery');
+      });
+
+      btnBackLobby.addEventListener('click', function () {
+        setPhase('intro');
+      });
+
+      btnToggleView.addEventListener('click', function () {
+        if (state.phase === 'gallery') {
+          setPhase('editorial');
+        } else {
+          setPhase('gallery');
+        }
+      });
+
+      // Lateral < and > controls
+      btnPrevWork.addEventListener('click', function () {
+        state.targetScrollDeg -= ARC_STEP_DEG;
+      });
+      btnNextWork.addEventListener('click', function () {
+        state.targetScrollDeg += ARC_STEP_DEG;
+      });
+
+      // Global mousemove -> 3D spatial tilt + custom + cursor position
+      window.addEventListener('mousemove', function (e) {
+        var w = window.innerWidth || 1280;
+        var h = window.innerHeight || 800;
+        state.mouseNormX = (e.clientX / w - 0.5) * 2;
+        state.mouseNormY = (e.clientY / h - 0.5) * 2;
+
+        if (customPlusCursor) {
+          customPlusCursor.style.transform = 'translate3d(' + (e.clientX - 20) + 'px, ' + (e.clientY - 20) + 'px, 0)';
+        }
+
+        if (state.isDragging && state.phase === 'gallery') {
+          var dx = e.clientX - state.dragStartX;
+          if (Math.abs(dx) > 5) state.dragMoved = true;
+          state.targetScrollDeg = state.dragStartScrollDeg - dx * 0.12;
+        }
+      });
+
+      // Drag to scroll curved wall horizontally
+      galleryStageViewport.addEventListener('mousedown', function (e) {
+        if (state.phase !== 'gallery') return;
+        state.isDragging = true;
+        state.dragMoved = false;
+        state.dragStartX = e.clientX;
+        state.dragStartScrollDeg = state.targetScrollDeg;
+      });
+
+      window.addEventListener('mouseup', function () {
+        state.isDragging = false;
+        setTimeout(function () { state.dragMoved = false; }, 50);
+      });
+
+      // Wheel to scroll curved wall horizontally
+      galleryStageViewport.addEventListener('wheel', function (e) {
+        if (state.phase !== 'gallery') return;
+        e.preventDefault();
+        var delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        state.targetScrollDeg += delta * 0.08;
+      }, { passive: false });
+
+      // Initialize all phases
+      initParticleLobby();
+      startKineticSpeech();
+      buildCurvedGallery();
+      buildEditorialView();
+      requestAnimationFrame(updateGalleryLoop);
+    })();
+  </script>
+
+
+</body></html>

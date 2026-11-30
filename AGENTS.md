@@ -75,8 +75,8 @@ src/
 │       ├── EditorialView.tsx      # Catálogo continuo con estética de publicación de museo
 │       └── EditorialCard.tsx      # Ficha técnica plana con numeración romana y métricas
 ├── shaders/
-│   ├── maskVertex.glsl            # Respiración Simplex y repulsión radial en GPU
-│   └── maskFragment.glsl          # Renderizado de puntos con suavizado y acento terracota
+│   ├── particle.vert              # Respiración Simplex y repulsión radial en GPU
+│   └── particle.frag              # Renderizado de puntos con suavizado y acento terracota
 ├── data/
 │   └── projects.ts                # SINGLE SOURCE OF TRUTH (Arreglo tipado de proyectos)
 ├── store/

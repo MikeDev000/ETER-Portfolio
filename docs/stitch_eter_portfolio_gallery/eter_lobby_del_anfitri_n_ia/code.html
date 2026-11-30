@@ -1,0 +1,495 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ETER — Lobby del Anfitrión IA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-alabaster': '#F8F7F4',
+        'ink-obsidian': '#141413',
+        'accent-terracotta': '#C84B31',
+        'hud-slate': '#64748B',
+        'stone-travertine': '#E5E2DC',
+        'primary': '#141413',
+        'on-primary': '#F8F7F4',
+        'surface': '#F8F7F4',
+        'on-surface': '#141413',
+        'surface-container': '#E5E2DC',
+        'on-surface-variant': '#141413',
+        'outline': '#E5E2DC',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '68px', letterSpacing: '-1.2px', fontWeight: '500' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.8px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'hud-fade': '240ms',
+        'card-contrast': '280ms',
+        'z-elevate': '520ms',
+        'phase-transition': '680ms',
+      },
+      transitionDelay: {
+        'hud-fade': '0ms',
+        'card-contrast': '0ms',
+        'z-elevate': '0ms',
+        'phase-transition': '0ms',
+      },
+      transitionTimingFunction: {
+        'hud-fade': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-contrast': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'z-elevate': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'phase-transition': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #F8F7F4;
+      color: #141413;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    @keyframes spherePulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.42;
+      }
+      50% {
+        transform: scale(1.24);
+        opacity: 0.1;
+      }
+    }
+    .sphere-ring {
+      animation: spherePulse 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .ai-caret {
+      animation: blinkCursor 1s steps(1, end) infinite;
+    }
+  </style>
+</head>
+<body class="bg-bg-alabaster text-ink-obsidian font-body antialiased selection:bg-accent-terracotta selection:text-bg-alabaster">
+
+  <div id="app-root" class="min-h-[1024px] relative flex flex-col justify-between items-center bg-bg-alabaster text-ink-obsidian overflow-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Minimalist Top HUD (Ultra-clean: brand mark + phase index only) -->
+    <header class="relative z-30 w-full px-gutter-xl pt-gutter-lg flex items-center justify-between pointer-events-none">
+      <div class="pointer-events-auto flex items-center gap-gutter-sm bg-bg-alabaster pr-gutter-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-ink-obsidian tracking-widest uppercase">ETER</span>
+      </div>
+      <div class="pointer-events-auto bg-bg-alabaster pl-gutter-sm">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">01</span>
+      </div>
+    </header>
+
+    <!-- 3D Scanline Sculptural Face Viewport (18,600 Particles) -->
+    <main class="relative flex-1 w-full flex flex-col items-center justify-end pb-gutter-xl px-gutter-xl">
+      <div id="particle-stage" class="absolute inset-0 z-0 pointer-events-none"></div>
+
+      <!-- Lower Center: Minimalist EntrySphere + Single Quiet Kinetic AI Line -->
+      <div class="relative z-20 flex flex-col items-center gap-gutter-lg w-full max-w-xl mb-gutter-md">
+        <!-- EntrySphere -->
+        <button id="btn-enter-gallery" type="button" aria-label="Ingresar a la galería espacial" class="group relative w-14 h-14 rounded-full flex items-center justify-center focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-accent-terracotta">
+          <span class="sphere-ring absolute inset-0 rounded-full border border-accent-terracotta"></span>
+          <span class="w-9 h-9 rounded-full bg-accent-terracotta border border-ink-obsidian flex items-center justify-center transition-transform duration-hud-fade ease-hud-fade group-hover:scale-105">
+            <span class="w-1.5 h-1.5 rounded-full bg-bg-alabaster"></span>
+          </span>
+        </button>
+
+        <!-- Clean Kinetic AI Welcome Line (No heavy box, pure alabaster ground) -->
+        <p class="font-label text-label-md text-ink-obsidian text-center bg-bg-alabaster px-gutter-md py-gutter-xs min-h-[24px] tracking-wide flex items-center justify-center gap-gutter-xs">
+          <span id="ai-kinetic-speech" data-design-text-token="label-md" class="bg-bg-alabaster text-ink-obsidian"></span><span class="ai-caret inline-block w-1.5 h-3 bg-ink-obsidian" aria-hidden="true"></span>
+        </p>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var mouseNormX = 0;
+      var mouseNormY = 0;
+
+      window.addEventListener('mousemove', function (e) {
+        var w = window.innerWidth || 1280;
+        var h = window.innerHeight || 800;
+        mouseNormX = (e.clientX / w - 0.5) * 2;
+        mouseNormY = (e.clientY / h - 0.5) * 2;
+      });
+
+      // =======================================================================
+      // STRUCTURED SCANLINE 3D HUMAN FACE GENERATOR (~18,600 Particles)
+      // Inspired by horizontal dot-matrix photogrammetry / classical bust
+      // =======================================================================
+      function gaussian(dx, dy, sx, sy) {
+        return Math.exp(-(dx * dx) / (2 * sx * sx) - (dy * dy) / (2 * sy * sy));
+      }
+
+      // Evaluate anatomical human face depth z(nx, ny) in normalized coords [-1, 1]
+      function faceDepth(nx, ny) {
+        // Base cranial & facial dome
+        var r2 = nx * nx * 1.15 + ny * ny * 0.88;
+        if (r2 >= 1.0) return null;
+        var z = Math.sqrt(Math.max(0, 1.0 - r2)) * 0.72;
+
+        // Brow ridge (supraorbital arch)
+        z += gaussian(nx, ny - 0.28, 0.34, 0.08) * 0.14;
+
+        // Deep eye sockets (left & right)
+        var eyeL = gaussian(nx + 0.25, ny - 0.14, 0.12, 0.075);
+        var eyeR = gaussian(nx - 0.25, ny - 0.14, 0.12, 0.075);
+        z -= (eyeL + eyeR) * 0.24;
+
+        // Subtle eyeball/eyelid convexity inside socket
+        var lidL = gaussian(nx + 0.25, ny - 0.14, 0.06, 0.032);
+        var lidR = gaussian(nx - 0.25, ny - 0.14, 0.06, 0.032);
+        z += (lidL + lidR) * 0.08;
+
+        // Classical Greek nose bridge + protruding tip + nostrils
+        var noseBridge = gaussian(nx, ny - 0.02, 0.068, 0.22) * 0.26;
+        var noseTip = gaussian(nx, ny + 0.17, 0.085, 0.075) * 0.22;
+        var nostrilL = gaussian(nx + 0.085, ny + 0.21, 0.045, 0.035) * 0.07;
+        var nostrilR = gaussian(nx - 0.085, ny + 0.21, 0.045, 0.035) * 0.07;
+        z += noseBridge + noseTip + nostrilL + nostrilR;
+
+        // Cheekbones (zygomatic arches)
+        var cheekL = gaussian(nx + 0.36, ny + 0.10, 0.16, 0.13);
+        var cheekR = gaussian(nx - 0.36, ny + 0.10, 0.16, 0.13);
+        z += (cheekL + cheekR) * 0.13;
+
+        // Upper lip, dark mouth crease, lower lip
+        var upperLip = gaussian(nx, ny + 0.39, 0.16, 0.038) * 0.11;
+        var mouthCrease = gaussian(nx, ny + 0.44, 0.15, 0.016) * 0.13;
+        var lowerLip = gaussian(nx, ny + 0.49, 0.13, 0.042) * 0.11;
+        z += upperLip - mouthCrease + lowerLip;
+
+        // Chin prominence & sub-labial groove
+        z -= gaussian(nx, ny + 0.56, 0.12, 0.04) * 0.06;
+        z += gaussian(nx, ny + 0.68, 0.15, 0.11) * 0.12;
+
+        return z;
+      }
+
+      // Check if point lies inside anatomical head/jaw silhouette
+      function insideFaceSilhouette(nx, ny) {
+        // Forehead & cranium width
+        var halfWidth = 0.72;
+        if (ny > 0.35) {
+          // Rounded cranium top
+          var tTop = (ny - 0.35) / 0.60;
+          if (tTop > 1.0) return false;
+          halfWidth = 0.72 * Math.sqrt(Math.max(0, 1.0 - tTop * tTop));
+        } else if (ny < -0.10) {
+          // Sculpted tapering jawline to chin
+          var tJaw = (-0.10 - ny) / 0.80;
+          if (tJaw > 1.0) return false;
+          halfWidth = 0.72 * (1.0 - 0.58 * Math.pow(tJaw, 1.35));
+        } else {
+          // Slight temple/cheekbone contour
+          halfWidth = 0.73 - Math.abs(ny - 0.12) * 0.05;
+        }
+        return Math.abs(nx) <= halfWidth && ny <= 0.95 && ny >= -0.90;
+      }
+
+      function generateScanlineFacePoints() {
+        var rows = 128;
+        var cols = 152;
+        var pts = [];
+
+        // Obsidian #141413 and Terracotta #C84B31
+        var obsR = 0.078, obsG = 0.078, obsB = 0.075;
+        var terR = 0.784, terG = 0.294, terB = 0.192;
+
+        for (var r = 0; r < rows; r++) {
+          var ny = 0.94 - (r / (rows - 1)) * 1.84; // top to bottom
+          for (var c = 0; c < cols; c++) {
+            var nx = -0.76 + (c / (cols - 1)) * 1.52;
+            if (!insideFaceSilhouette(nx, ny)) continue;
+
+            var z = faceDepth(nx, ny);
+            if (z === null) continue;
+
+            // Compute finite-difference surface normal for shading & density modulation
+            var eps = 0.025;
+            var zx = faceDepth(nx + eps, ny);
+            var zy = faceDepth(nx, ny + eps);
+            var dzdx = zx !== null ? (zx - z) / eps : 0;
+            var dzdy = zy !== null ? (zy - z) / eps : 0;
+
+            // Light from upper-right-front (creates classical sculptural contrast)
+            var len = Math.sqrt(dzdx * dzdx + dzdy * dzdy + 1.0);
+            var normX = -dzdx / len;
+            var normY = -dzdy / len;
+            var normZ = 1.0 / len;
+            var shade = normX * 0.55 + normY * 0.25 + normZ * 0.80;
+
+            // Skip sparse highlights on far bright forehead/left edge to mimic dot-matrix halftone
+            var edgeFade = 1.0 - Math.pow(Math.abs(nx) / 0.74, 3.0);
+            var keepProb = 0.35 + (1.0 - Math.max(0, Math.min(1, shade))) * 0.65;
+            if (Math.random() > keepProb * edgeFade + 0.18) continue;
+
+            // Terracotta accent on illuminated right cheekbone/temple & displaced contour
+            var isTerracotta = (nx > 0.08 && shade > 0.72 && Math.random() < 0.72) || (Math.random() < 0.08);
+            var jitterZ = isTerracotta ? (Math.random() - 0.3) * 0.035 : 0;
+
+            pts.push({
+              x: nx * 1.12,
+              y: ny * 1.25,
+              z: z * 1.15 + jitterZ,
+              r: isTerracotta ? terR : obsR,
+              g: isTerracotta ? terG : obsG,
+              b: isTerracotta ? terB : obsB,
+              isAccent: isTerracotta ? 1 : 0,
+              phase: (r * 0.12 + c * 0.05)
+            });
+          }
+        }
+
+        // Pad or keep exact count (~14k-18k structured scanline points)
+        var count = pts.length;
+        var positions = new Float32Array(count * 3);
+        var basePositions = new Float32Array(count * 3);
+        var colors = new Float32Array(count * 3);
+        var phases = new Float32Array(count);
+        var isAccent = new Uint8Array(count);
+
+        for (var i = 0; i < count; i++) {
+          var p = pts[i];
+          var idx = i * 3;
+          positions[idx] = p.x;
+          positions[idx + 1] = p.y;
+          positions[idx + 2] = p.z;
+          basePositions[idx] = p.x;
+          basePositions[idx + 1] = p.y;
+          basePositions[idx + 2] = p.z;
+          colors[idx] = p.r;
+          colors[idx + 1] = p.g;
+          colors[idx + 2] = p.b;
+          phases[i] = p.phase;
+          isAccent[i] = p.isAccent;
+        }
+
+        return {
+          count: count,
+          positions: positions,
+          basePositions: basePositions,
+          colors: colors,
+          phases: phases,
+          isAccent: isAccent
+        };
+      }
+
+      function initLobbyFace() {
+        var container = document.getElementById('particle-stage');
+        if (!container) return;
+
+        var data = generateScanlineFacePoints();
+        var width = window.innerWidth || 1280;
+        var height = window.innerHeight || 800;
+
+        var useWebGL = typeof THREE !== 'undefined';
+        var renderer = null;
+        var scene = null;
+        var camera = null;
+        var points = null;
+        var geometry = null;
+
+        if (useWebGL) {
+          try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(width, height);
+            renderer.setClearColor(0xF8F7F4, 1);
+            container.appendChild(renderer.domElement);
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0xF8F7F4, 0.06);
+
+            camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
+            camera.position.set(0, -0.05, 5.9);
+
+            geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+
+            var material = new THREE.PointsMaterial({
+              size: 0.022,
+              vertexColors: true,
+              transparent: true,
+              opacity: 0.9,
+              sizeAttenuation: true
+            });
+
+            points = new THREE.Points(geometry, material);
+            points.position.y = 0.42;
+            scene.add(points);
+          } catch (e) {
+            useWebGL = false;
+            if (renderer && renderer.domElement && renderer.domElement.parentNode) {
+              renderer.domElement.parentNode.removeChild(renderer.domElement);
+            }
+          }
+        }
+
+        var canvas2d = null;
+        var ctx = null;
+        if (!useWebGL) {
+          canvas2d = document.createElement('canvas');
+          canvas2d.width = width;
+          canvas2d.height = height;
+          canvas2d.style.width = '100%';
+          canvas2d.style.height = '100%';
+          container.appendChild(canvas2d);
+          ctx = canvas2d.getContext('2d');
+        }
+
+        window.addEventListener('resize', function () {
+          var w = window.innerWidth || 1280;
+          var h = window.innerHeight || 800;
+          if (useWebGL && renderer && camera) {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+          } else if (canvas2d) {
+            canvas2d.width = w;
+            canvas2d.height = h;
+          }
+        });
+
+        var rotY = -0.24; // Subtle 3/4 classical bust pose
+        var rotX = 0.04;
+        var startTime = performance.now();
+
+        function animate(now) {
+          requestAnimationFrame(animate);
+          var t = (now - startTime) * 0.001;
+
+          var targetRotY = -0.24 + mouseNormX * 0.34;
+          var targetRotX = 0.04 - mouseNormY * 0.18;
+          rotY += (targetRotY - rotY) * 0.06;
+          rotX += (targetRotX - rotX) * 0.06;
+
+          var breath = Math.sin(t * 1.1) * 0.015;
+
+          if (useWebGL && points && geometry) {
+            var posArr = geometry.attributes.position.array;
+            for (var i = 0; i < data.count; i++) {
+              var idx = i * 3;
+              var ph = data.phases[i];
+              var wave = data.isAccent[i] ? Math.sin(t * 1.5 + ph) * 0.018 : Math.sin(t * 0.9 + ph) * 0.004;
+              posArr[idx] = data.basePositions[idx] * (1 + breath);
+              posArr[idx + 1] = data.basePositions[idx + 1] * (1 + breath);
+              posArr[idx + 2] = data.basePositions[idx + 2] * (1 + breath) + wave;
+            }
+            geometry.attributes.position.needsUpdate = true;
+            points.rotation.y = rotY + Math.sin(t * 0.35) * 0.04;
+            points.rotation.x = rotX;
+            renderer.render(scene, camera);
+          } else if (ctx && canvas2d) {
+            var cw = canvas2d.width;
+            var ch = canvas2d.height;
+            ctx.fillStyle = '#F8F7F4';
+            ctx.fillRect(0, 0, cw, ch);
+
+            var cosY = Math.cos(rotY);
+            var sinY = Math.sin(rotY);
+            var scale = Math.min(cw, ch) * 0.24;
+            var cx = cw * 0.5;
+            var cy = ch * 0.43;
+
+            for (var j = 0; j < data.count; j++) {
+              var jdx = j * 3;
+              var px = data.basePositions[jdx] * (1 + breath);
+              var py = data.basePositions[jdx + 1] * (1 + breath);
+              var pz = data.basePositions[jdx + 2] * (1 + breath);
+
+              var rx = px * cosY - pz * sinY;
+              var rz = px * sinY + pz * cosY;
+              var persp = 4.6 / (4.6 - rz);
+              var sx = cx + rx * scale * persp;
+              var sy = cy - py * scale * persp;
+
+              ctx.fillStyle = data.isAccent[j] ? '#C84B31' : '#141413';
+              ctx.fillRect(sx, sy, 1.5, 1.5);
+            }
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // Kinetic AI Speech (Single quiet line)
+      function startKineticSpeech() {
+        var el = document.getElementById('ai-kinetic-speech');
+        if (!el) return;
+        var message = 'Bienvenido a ETER. Toca la esfera para ingresar al archivo espacial.';
+        var idx = 0;
+        el.textContent = '';
+
+        function typeNext() {
+          if (idx <= message.length) {
+            el.textContent = message.slice(0, idx);
+            idx++;
+            setTimeout(typeNext, 26);
+          }
+        }
+        setTimeout(typeNext, 220);
+      }
+
+      initLobbyFace();
+      startKineticSpeech();
+    })();
+  </script>
+
+
+</body></html>

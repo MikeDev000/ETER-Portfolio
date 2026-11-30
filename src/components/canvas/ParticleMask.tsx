@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { type ThreeEvent, useFrame } from "@react-three/fiber";
+import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { easing } from "maath";
 import * as THREE from "three";
 import fragmentShader from "@/shaders/particle.frag";
@@ -12,10 +12,16 @@ const COLOR_OBSIDIAN = new THREE.Color("#141413");
 const COLOR_TERRACOTTA = new THREE.Color("#C84B31");
 const COLOR_NEON_MAGENTA = new THREE.Color("#E62E8A");
 
+const FACE_BASE_WIDTH_UNITS = 1.702;
+const FACE_BASE_HEIGHT_UNITS = 2.312;
+const REFERENCE_ROW_PITCH_PX = 4.0;
+
 export type MaskSourceMode = "procedural" | "depthMap";
 
 export interface ParticleMaskBuffers {
   count: number;
+  rows: number;
+  cols: number;
   positions: Float32Array;
   phases: Float32Array;
   accents: Float32Array;
@@ -100,7 +106,7 @@ void main() {
 
   float depthScale = mix(0.65, 1.32, normalizedDepth);
   float perspectiveSize = aSize * depthScale * uPixelRatio * (5.9 / max(-mvPosition.z, 1.0));
-  gl_PointSize = clamp(perspectiveSize * (1.0 + uHover * 0.18), 1.2, 6.4);
+  gl_PointSize = clamp(perspectiveSize * (1.0 + uHover * 0.18), 1.2 * uPixelRatio, 6.4 * uPixelRatio);
 
   vAlpha = introEase * mix(0.32, 0.94, normalizedDepth);
 }
@@ -200,9 +206,11 @@ function insideFaceSilhouette(nx: number, ny: number): boolean {
   return Math.abs(nx) <= halfWidth && ny <= 0.95 && ny >= -0.9;
 }
 
-function createScanlineFaceBuffers(): ParticleMaskBuffers {
-  const rows = 128;
-  const cols = 152;
+function createScanlineFaceBuffers(isMobile = false): ParticleMaskBuffers {
+  // Adaptive LOD: 128x152 (~8,600 pts) on Desktop, 88x104 (~4,100 pts) on Mobile (<768px)
+  const rows = isMobile ? 88 : 128;
+  const cols = isMobile ? 104 : 152;
+  const sizeBoost = isMobile ? 1.08 : 1.0;
 
   let seed = 4219;
   const nextRand = () => {
@@ -241,20 +249,50 @@ function createScanlineFaceBuffers(): ParticleMaskBuffers {
       const normX = -dzdx / len;
       const normY = -dzdy / len;
       const normZ = 1.0 / len;
-      const shade = normX * 0.55 + normY * 0.25 + normZ * 0.8;
+
+      // Anatomical cavity occlusion (eyes, nasal sides, philtrum/mouth fissure, sub-chin)
+      const eyeSocketL = gaussian(nx + 0.25, ny - 0.14, 0.11, 0.062);
+      const eyeSocketR = gaussian(nx - 0.25, ny - 0.14, 0.11, 0.062);
+      const noseFlankL = gaussian(nx + 0.095, ny + 0.04, 0.045, 0.18);
+      const noseFlankR = gaussian(nx - 0.095, ny + 0.04, 0.045, 0.18);
+      const nostrils =
+        gaussian(nx + 0.075, ny + 0.22, 0.042, 0.028) +
+        gaussian(nx - 0.075, ny + 0.22, 0.042, 0.028);
+      const mouthLine = gaussian(nx, ny + 0.44, 0.15, 0.022);
+      const underLip = gaussian(nx, ny + 0.55, 0.11, 0.038);
+      const browArch =
+        gaussian(nx + 0.24, ny - 0.24, 0.14, 0.032) +
+        gaussian(nx - 0.24, ny - 0.24, 0.14, 0.032);
+
+      const cavityDarkness =
+        (eyeSocketL + eyeSocketR) * 0.52 +
+        (noseFlankL + noseFlankR) * 0.38 +
+        nostrils * 0.48 +
+        mouthLine * 0.58 +
+        underLip * 0.34 +
+        browArch * 0.32;
+
+      const rawShade = normX * 0.58 + normY * 0.28 + normZ * 0.78 - cavityDarkness;
+      const shade = Math.max(0, Math.min(1, rawShade));
+      const shadowWeight = 1.0 - shade;
 
       const edgeFade = 1.0 - Math.pow(Math.abs(nx) / 0.74, 3.0);
-      const keepProb = 0.35 + (1.0 - Math.max(0, Math.min(1, shade))) * 0.65;
-      if (nextRand() > keepProb * edgeFade + 0.18) continue;
+      const keepProb = 0.28 + shadowWeight * 0.72;
+      if (nextRand() > keepProb * edgeFade + 0.14) continue;
 
       const isTerracotta =
-        (nx > 0.08 && shade > 0.72 && nextRand() < 0.72) ||
-        nextRand() < 0.08;
+        (nx > 0.08 && shade > 0.68 && nextRand() < 0.72) ||
+        nextRand() < 0.075;
       const jitterZ = isTerracotta ? (nextRand() - 0.3) * 0.035 : 0;
 
       const theta = nextRand() * Math.PI * 2;
       const phi = Math.acos(2 * nextRand() - 1);
       const radius = 0.6 + nextRand() * 1.4;
+
+      // Halftone dot sizing: larger in anatomical shadows/cavities, finer on illuminated highlights
+      const halftoneSize = isTerracotta
+        ? 1.95 + shadowWeight * 0.45
+        : 1.05 + Math.pow(shadowWeight, 1.15) * 1.45;
 
       pts.push({
         x: nx * 1.12,
@@ -262,7 +300,7 @@ function createScanlineFaceBuffers(): ParticleMaskBuffers {
         z: z * 1.15 + jitterZ,
         phase: r * 0.12 + c * 0.05,
         isAccent: isTerracotta ? 1.0 : 0.0,
-        size: isTerracotta ? 2.2 : 2.0,
+        size: halftoneSize * sizeBoost,
         sx: Math.sin(phi) * Math.cos(theta) * radius,
         sy: Math.sin(phi) * Math.sin(theta) * radius,
         sz: Math.cos(phi) * radius,
@@ -295,6 +333,8 @@ function createScanlineFaceBuffers(): ParticleMaskBuffers {
 
   return {
     count,
+    rows,
+    cols,
     positions,
     phases,
     accents,
@@ -308,10 +348,11 @@ function createScanlineFaceBuffers(): ParticleMaskBuffers {
  * (`/textures/face-depth.webp` & `/textures/face-albedo.webp`).
  */
 export function sampleDepthImageDataToBuffers(
-  depthData: ImageData
+  depthData: ImageData,
+  isMobile = false
 ): ParticleMaskBuffers {
   const { width, height, data } = depthData;
-  const fallback = createScanlineFaceBuffers();
+  const fallback = createScanlineFaceBuffers(isMobile);
 
   if (width === 0 || height === 0) {
     return fallback;
@@ -319,8 +360,9 @@ export function sampleDepthImageDataToBuffers(
 
   let cursor = 0;
   const targetCount = fallback.count;
-  const stepX = Math.max(1, Math.floor(width / 136));
-  const stepY = Math.max(1, Math.floor(height / 136));
+  const gridDiv = isMobile ? 96 : 136;
+  const stepX = Math.max(1, Math.floor(width / gridDiv));
+  const stepY = Math.max(1, Math.floor(height / gridDiv));
 
   for (let y = 0; y < height && cursor < targetCount; y += stepY) {
     for (let x = 0; x < width && cursor < targetCount; x += stepX) {
@@ -343,8 +385,8 @@ export function sampleDepthImageDataToBuffers(
   return fallback;
 }
 
-function createEntrySphereGeometry(): THREE.BufferGeometry {
-  const particleCount = 720;
+function createEntrySphereGeometry(isMobile: boolean): THREE.BufferGeometry {
+  const particleCount = isMobile ? 420 : 720;
   const totalCount = particleCount + 1;
 
   const positions = new Float32Array(totalCount * 3);
@@ -389,7 +431,7 @@ function createEntrySphereGeometry(): THREE.BufferGeometry {
 
     phases[i] = nextRand() * Math.PI * 2;
     layers[i] = layerFlag;
-    sizes[i] = 1.7 + nextRand() * 1.9;
+    sizes[i] = (1.7 + nextRand() * 1.9) * (isMobile ? 1.12 : 1.0);
 
     const rTheta = nextRand() * Math.PI * 2;
     const rPhi = Math.acos(2 * nextRand() - 1);
@@ -429,7 +471,7 @@ function createEntrySphereGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function EntryParticleSphere3D() {
+function EntryParticleSphere3D({ isMobile }: { isMobile: boolean }) {
   const sphereGroupRef = useRef<THREE.Group>(null);
   const sphereMatRef = useRef<THREE.ShaderMaterial>(null);
   const hoverStateRef = useRef<{ value: number }>({ value: 0 });
@@ -441,7 +483,10 @@ function EntryParticleSphere3D() {
     new THREE.Vector3(0, 0, 1)
   );
 
-  const sphereGeometry = useMemo(() => createEntrySphereGeometry(), []);
+  const sphereGeometry = useMemo(
+    () => createEntrySphereGeometry(isMobile),
+    [isMobile]
+  );
 
   const sphereUniforms = useMemo(
     () => ({
@@ -508,6 +553,7 @@ function EntryParticleSphere3D() {
 
     if (sphereMatRef.current) {
       sphereMatRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+      sphereMatRef.current.uniforms.uPixelRatio.value = state.viewport.dpr;
       sphereMatRef.current.uniforms.uHover.value = hoverStateRef.current.value;
       sphereMatRef.current.uniforms.uIntroProgress.value =
         introStateRef.current.value;
@@ -544,7 +590,7 @@ function EntryParticleSphere3D() {
         onPointerOut={handleSpherePointerOut}
         onClick={handleSphereClick}
       >
-        <sphereGeometry args={[0.3, 16, 16]} />
+        <sphereGeometry args={[0.32, 16, 16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>
@@ -552,6 +598,9 @@ function EntryParticleSphere3D() {
 }
 
 export function ParticleMask() {
+  // Only re-renders when crossing the 768px mobile/desktop breakpoint
+  const isMobile = useThree((state) => state.size.width < 768);
+
   const groupRef = useRef<THREE.Group>(null);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const pointerTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 4));
@@ -560,7 +609,10 @@ export function ParticleMask() {
   const pointerActiveStateRef = useRef<{ value: number }>({ value: 0 });
   const introStateRef = useRef<{ value: number }>({ value: 0 });
 
-  const buffers = useMemo(() => createScanlineFaceBuffers(), []);
+  const buffers = useMemo(
+    () => createScanlineFaceBuffers(isMobile),
+    [isMobile]
+  );
 
   const geometry = useMemo(() => {
     const geo = new THREE.BufferGeometry();
@@ -582,6 +634,12 @@ export function ParticleMask() {
     () => ({
       uTime: { value: 0 },
       uPixelRatio: {
+        value:
+          typeof window !== "undefined"
+            ? Math.min(window.devicePixelRatio || 1, 2)
+            : 1,
+      },
+      uPointScale: {
         value:
           typeof window !== "undefined"
             ? Math.min(window.devicePixelRatio || 1, 2)
@@ -628,6 +686,23 @@ export function ParticleMask() {
     const safeDelta = Math.min(delta, 0.1);
     const storeState = usePortfolioStore.getState();
 
+    // Responsive mask scale: 1.0 on Desktop, proportionally fitted to 76% width on narrow mobile viewports
+    const widthFit = (state.viewport.width * 0.76) / FACE_BASE_WIDTH_UNITS;
+    const heightFit = (state.viewport.height * 0.65) / FACE_BASE_HEIGHT_UNITS;
+    const maskScale = Math.max(0.54, Math.min(1.0, widthFit, heightFit));
+
+    // Compute exact rendered scanline pitch in CSS pixels to keep halftone density invariant
+    const renderedFaceHeightPx =
+      state.size.height *
+      ((FACE_BASE_HEIGHT_UNITS * maskScale) /
+        Math.max(state.viewport.height, 0.1));
+    const rowPitchCssPx = renderedFaceHeightPx / buffers.rows;
+    const pitchRatio = Math.max(
+      0.72,
+      Math.min(1.45, rowPitchCssPx / REFERENCE_ROW_PITCH_PX)
+    );
+    const pointScale = state.viewport.dpr * pitchRatio;
+
     easing.damp(introStateRef.current, "value", 1.0, 0.48, safeDelta);
 
     easing.damp3(
@@ -646,6 +721,8 @@ export function ParticleMask() {
 
     if (materialRef.current) {
       materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+      materialRef.current.uniforms.uPixelRatio.value = state.viewport.dpr;
+      materialRef.current.uniforms.uPointScale.value = pointScale;
       materialRef.current.uniforms.uIntroProgress.value =
         introStateRef.current.value;
       materialRef.current.uniforms.uPointer.value.copy(
@@ -656,8 +733,21 @@ export function ParticleMask() {
     }
 
     if (groupRef.current) {
-      const targetRotY = storeState.pointerNormalized.x * 0.32;
-      const targetRotX = -storeState.pointerNormalized.y * 0.18;
+      groupRef.current.scale.setScalar(maskScale);
+
+      // On mobile without active touch, add a subtle autonomous breathing sway so the sculpture feels alive
+      const idleTouchSwayY =
+        isMobile && pointerActiveTargetRef.current === 0
+          ? Math.sin(state.clock.elapsedTime * 0.55) * 0.08
+          : 0;
+      const idleTouchSwayX =
+        isMobile && pointerActiveTargetRef.current === 0
+          ? Math.cos(state.clock.elapsedTime * 0.42) * 0.035
+          : 0;
+
+      const targetRotY = storeState.pointerNormalized.x * 0.32 + idleTouchSwayY;
+      const targetRotX =
+        -storeState.pointerNormalized.y * 0.18 + idleTouchSwayX;
 
       easing.dampE(
         groupRef.current.rotation,
@@ -685,6 +775,8 @@ export function ParticleMask() {
         <mesh
           position={[0, 0, 0.38]}
           onPointerMove={handlePointerMove}
+          onPointerDown={handlePointerMove}
+          onPointerUp={handlePointerOut}
           onPointerOut={handlePointerOut}
         >
           <planeGeometry args={[3.2, 3.4]} />
@@ -697,7 +789,7 @@ export function ParticleMask() {
         </mesh>
       </group>
 
-      <EntryParticleSphere3D />
+      <EntryParticleSphere3D isMobile={isMobile} />
     </group>
   );
 }

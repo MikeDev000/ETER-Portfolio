@@ -5,6 +5,7 @@ attribute vec3 aRandomScatter;
 
 uniform float uTime;
 uniform float uPixelRatio;
+uniform float uPointScale;
 uniform vec3 uPointer;
 uniform float uPointerActive;
 uniform float uIntroProgress;
@@ -124,10 +125,17 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
 
-  float perspectiveSize = aSize * uPixelRatio * (5.2 / max(-mvPosition.z, 1.0));
-  gl_PointSize = clamp(perspectiveSize, 1.15, 3.8);
+  // Normalized to actual scanline pitch on screen + device pixel ratio
+  float perspectiveSize = aSize * uPointScale * (5.2 / max(-mvPosition.z, 1.0));
+  gl_PointSize = clamp(
+    perspectiveSize,
+    0.85 * uPixelRatio,
+    4.2 * max(1.0, uPointScale)
+  );
 
+  // Halftone opacity scales with particle size weight (highlights softer, shadows denser)
+  float halftoneTone = clamp((aSize - 1.0) / 1.4, 0.36, 0.96);
   vAccent = aAccent;
   vDisplacement = clamp(dispersionStrength * 0.85, 0.0, 1.0);
-  vAlpha = introEase * (0.9 - dispersionStrength * 0.18);
+  vAlpha = introEase * (mix(halftoneTone, 0.94, aAccent) - dispersionStrength * 0.18);
 }

@@ -14,9 +14,11 @@ export interface PointerNormalized {
 export interface GalleryState {
   phase: ExperiencePhase;
   activeProjectId: string | null;
+  lastActiveProjectId: string;
   hoveredProjectId: string | null;
   targetScrollDeg: number;
   currentScrollDeg: number;
+  galleryDragMoved: boolean;
   pointerNormalized: PointerNormalized;
   pointerWorld: [number, number, number];
   pointerOnMask: boolean;
@@ -32,6 +34,7 @@ export interface PortfolioActions {
   addScrollDeg: (deltaDeg: number) => void;
   stepGallery: (direction: -1 | 1) => void;
   setCurrentScrollDeg: (deg: number) => void;
+  setGalleryDragMoved: (moved: boolean) => void;
   setPointerNormalized: (x: number, y: number) => void;
   setPointerWorld: (x: number, y: number, z: number, active: boolean) => void;
   setSphereHovered: (hovered: boolean) => void;
@@ -40,19 +43,21 @@ export interface PortfolioActions {
 
 export type PortfolioStore = GalleryState & PortfolioActions;
 
-const MAX_ARC_DEG =
+export const MAX_GALLERY_ARC_DEG =
   ((PORTFOLIO_PROJECTS.length - 1) / 2) * GALLERY_ARC_STEP_DEG;
 
-function clampScroll(deg: number): number {
-  return Math.max(-MAX_ARC_DEG, Math.min(MAX_ARC_DEG, deg));
+export function clampGalleryArc(deg: number): number {
+  return Math.max(-MAX_GALLERY_ARC_DEG, Math.min(MAX_GALLERY_ARC_DEG, deg));
 }
 
 export const usePortfolioStore = create<PortfolioStore>()((set) => ({
   phase: "intro",
   activeProjectId: null,
+  lastActiveProjectId: "obra-03",
   hoveredProjectId: null,
-  targetScrollDeg: 0,
-  currentScrollDeg: 0,
+  targetScrollDeg: -13, // Starts centered near Obra III as in Stitch prototype
+  currentScrollDeg: -13,
+  galleryDragMoved: false,
   pointerNormalized: { x: 0, y: 0 },
   pointerWorld: [0, 0, 10],
   pointerOnMask: false,
@@ -75,29 +80,33 @@ export const usePortfolioStore = create<PortfolioStore>()((set) => ({
       const matched = PORTFOLIO_PROJECTS.find((p) => p.id === projectId);
       return {
         activeProjectId: projectId,
+        lastActiveProjectId: projectId,
+        hoveredProjectId: null,
         targetScrollDeg: matched
-          ? clampScroll(matched.arcAngleDeg)
+          ? clampGalleryArc(matched.arcAngleDeg)
           : state.targetScrollDeg,
       };
     }),
 
   setHoveredProject: (projectId) => set({ hoveredProjectId: projectId }),
 
-  setTargetScrollDeg: (deg) => set({ targetScrollDeg: clampScroll(deg) }),
+  setTargetScrollDeg: (deg) => set({ targetScrollDeg: clampGalleryArc(deg) }),
 
   addScrollDeg: (deltaDeg) =>
     set((state) => ({
-      targetScrollDeg: clampScroll(state.targetScrollDeg + deltaDeg),
+      targetScrollDeg: clampGalleryArc(state.targetScrollDeg + deltaDeg),
     })),
 
   stepGallery: (direction) =>
     set((state) => ({
-      targetScrollDeg: clampScroll(
+      targetScrollDeg: clampGalleryArc(
         state.targetScrollDeg + direction * GALLERY_ARC_STEP_DEG
       ),
     })),
 
   setCurrentScrollDeg: (deg) => set({ currentScrollDeg: deg }),
+
+  setGalleryDragMoved: (moved) => set({ galleryDragMoved: moved }),
 
   setPointerNormalized: (x, y) =>
     set({

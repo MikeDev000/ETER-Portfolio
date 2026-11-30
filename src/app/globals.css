@@ -47,6 +47,30 @@ body {
   color: var(--bg-alabaster);
 }
 
+.cursor-gallery-active,
+.cursor-gallery-active * {
+  cursor: none !important;
+}
+
+#project-fullscreen-view {
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+#project-fullscreen-view.is-collapsed {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.36);
+}
+
+#project-fullscreen-view.is-expanded {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
 @keyframes blinkCursor {
   0%,
   49% {

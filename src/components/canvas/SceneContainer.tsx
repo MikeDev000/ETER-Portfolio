@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import { CameraRig } from "@/components/canvas/CameraRig";
+import { CurvedGallery } from "@/components/canvas/CurvedGallery";
 import { ParticleMask } from "@/components/canvas/ParticleMask";
 import { useMouseNormalized } from "@/hooks/useMouseNormalized";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
@@ -31,6 +32,7 @@ export function SceneContainer() {
       <Suspense fallback={null}>
         <CameraRig />
         <ParticleMask />
+        <CurvedGallery />
       </Suspense>
     </Canvas>
   );

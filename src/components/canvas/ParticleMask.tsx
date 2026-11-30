@@ -534,13 +534,27 @@ function EntryParticleSphere3D({ isMobile }: { isMobile: boolean }) {
 
   useFrame((state, delta) => {
     const safeDelta = Math.min(delta, 0.1);
-    const { sphereHovered, pointerNormalized } = usePortfolioStore.getState();
+    const { phase, sphereHovered, pointerNormalized } =
+      usePortfolioStore.getState();
+    const isIntro = phase === "intro";
 
-    easing.damp(introStateRef.current, "value", 1.0, 0.48, safeDelta);
+    easing.damp(
+      introStateRef.current,
+      "value",
+      isIntro ? 1.0 : 0.0,
+      isIntro ? 0.48 : 0.22,
+      safeDelta
+    );
+
+    if (sphereGroupRef.current) {
+      sphereGroupRef.current.visible = introStateRef.current.value > 0.01;
+      if (!sphereGroupRef.current.visible) return;
+    }
+
     easing.damp(
       hoverStateRef.current,
       "value",
-      sphereHovered ? 1.0 : 0.0,
+      isIntro && sphereHovered ? 1.0 : 0.0,
       0.16,
       safeDelta
     );
@@ -685,6 +699,7 @@ export function ParticleMask() {
   useFrame((state, delta) => {
     const safeDelta = Math.min(delta, 0.1);
     const storeState = usePortfolioStore.getState();
+    const isIntro = storeState.phase === "intro";
 
     // Responsive mask scale: 1.0 on Desktop, proportionally fitted to 76% width on narrow mobile viewports
     const widthFit = (state.viewport.width * 0.76) / FACE_BASE_WIDTH_UNITS;
@@ -703,7 +718,18 @@ export function ParticleMask() {
     );
     const pointScale = state.viewport.dpr * pitchRatio;
 
-    easing.damp(introStateRef.current, "value", 1.0, 0.48, safeDelta);
+    easing.damp(
+      introStateRef.current,
+      "value",
+      isIntro ? 1.0 : 0.0,
+      isIntro ? 0.48 : 0.24,
+      safeDelta
+    );
+
+    if (groupRef.current) {
+      groupRef.current.visible = introStateRef.current.value > 0.01;
+      if (!groupRef.current.visible) return;
+    }
 
     easing.damp3(
       pointerCurrentRef.current,

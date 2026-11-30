@@ -36,6 +36,10 @@ export function WelcomeOverlay() {
     };
   }, [phase]);
 
+  if (phase !== "intro") {
+    return null;
+  }
+
   return (
     <div className="relative z-20 min-h-screen w-full flex flex-col justify-between items-center pointer-events-none select-none">
       {/* Minimalist Top HUD (100% matched to eter_lobby_del_anfitri_n_ia/code.html) */}

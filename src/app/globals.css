@@ -47,22 +47,6 @@ body {
   color: var(--bg-alabaster);
 }
 
-@keyframes spherePulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.44;
-  }
-  50% {
-    transform: scale(1.24);
-    opacity: 0.1;
-  }
-}
-
-.sphere-ring {
-  animation: spherePulse 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
 @keyframes blinkCursor {
   0%,
   49% {

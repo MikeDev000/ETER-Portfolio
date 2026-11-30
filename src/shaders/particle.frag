@@ -5,7 +5,6 @@ uniform vec3 uColorTerracotta;
 
 varying float vAccent;
 varying float vDisplacement;
-varying float vShade;
 varying float vAlpha;
 
 void main() {
@@ -16,11 +15,10 @@ void main() {
     discard;
   }
 
-  float circleMask = smoothstep(0.5, 0.14, dist);
+  float circleMask = smoothstep(0.5, 0.15, dist);
 
-  float terracottaMix = clamp(max(vAccent, vDisplacement * 1.15), 0.0, 1.0);
-  vec3 sculpturalObsidian = uColorObsidian * mix(0.85, 1.18, vShade);
-  vec3 finalColor = mix(sculpturalObsidian, uColorTerracotta, terracottaMix);
+  float terracottaMix = clamp(max(vAccent, vDisplacement * 0.75), 0.0, 1.0);
+  vec3 finalColor = mix(uColorObsidian, uColorTerracotta, terracottaMix);
 
   gl_FragColor = vec4(finalColor, circleMask * vAlpha);
 }

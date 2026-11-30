@@ -14,7 +14,7 @@ export function SceneContainer() {
     <Canvas
       style={{ position: "fixed", inset: 0, zIndex: 0 }}
       dpr={[1, 2]}
-      camera={{ position: [0, -0.05, 5.6], fov: 34, near: 0.1, far: 100 }}
+      camera={{ position: [0, -0.05, 5.9], fov: 34, near: 0.1, far: 100 }}
       gl={{
         antialias: true,
         alpha: false,
@@ -27,7 +27,7 @@ export function SceneContainer() {
       }}
     >
       <color attach="background" args={["#F8F7F4"]} />
-      <fogExp2 attach="fog" args={["#F8F7F4", 0.058]} />
+      <fogExp2 attach="fog" args={["#F8F7F4", 0.06]} />
       <Suspense fallback={null}>
         <CameraRig />
         <ParticleMask />

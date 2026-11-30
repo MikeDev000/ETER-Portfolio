@@ -20,6 +20,7 @@ export interface GalleryState {
   pointerNormalized: PointerNormalized;
   pointerWorld: [number, number, number];
   pointerOnMask: boolean;
+  sphereHovered: boolean;
   webglSupported: boolean;
 }
 
@@ -33,6 +34,7 @@ export interface PortfolioActions {
   setCurrentScrollDeg: (deg: number) => void;
   setPointerNormalized: (x: number, y: number) => void;
   setPointerWorld: (x: number, y: number, z: number, active: boolean) => void;
+  setSphereHovered: (hovered: boolean) => void;
   setWebglSupported: (supported: boolean) => void;
 }
 
@@ -54,6 +56,7 @@ export const usePortfolioStore = create<PortfolioStore>()((set) => ({
   pointerNormalized: { x: 0, y: 0 },
   pointerWorld: [0, 0, 10],
   pointerOnMask: false,
+  sphereHovered: false,
   webglSupported: true,
 
   setPhase: (phase) =>
@@ -61,6 +64,7 @@ export const usePortfolioStore = create<PortfolioStore>()((set) => ({
       phase,
       activeProjectId: null,
       hoveredProjectId: null,
+      sphereHovered: false,
     }),
 
   setActiveProject: (projectId) =>
@@ -105,6 +109,8 @@ export const usePortfolioStore = create<PortfolioStore>()((set) => ({
       pointerWorld: [x, y, z],
       pointerOnMask: active,
     }),
+
+  setSphereHovered: (hovered) => set({ sphereHovered: hovered }),
 
   setWebglSupported: (supported) =>
     set((state) => ({

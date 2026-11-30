@@ -8,72 +8,183 @@ import fragmentShader from "@/shaders/particle.frag";
 import vertexShader from "@/shaders/particle.vert";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
 
-const TARGET_PARTICLE_COUNT = 18600;
 const COLOR_OBSIDIAN = new THREE.Color("#141413");
 const COLOR_TERRACOTTA = new THREE.Color("#C84B31");
+const COLOR_NEON_MAGENTA = new THREE.Color("#E62E8A");
 
 export type MaskSourceMode = "procedural" | "depthMap";
 
 export interface ParticleMaskBuffers {
   count: number;
   positions: Float32Array;
-  normals: Float32Array;
   phases: Float32Array;
   accents: Float32Array;
   sizes: Float32Array;
-  shades: Float32Array;
   randomScatters: Float32Array;
 }
+
+const SPHERE_VERTEX_SHADER = /* glsl */ `
+attribute float aPhase;
+attribute float aLayer;
+attribute float aSize;
+attribute vec3 aRandomDir;
+attribute vec3 aOrbitAxis;
+
+uniform float uTime;
+uniform float uPixelRatio;
+uniform float uHover;
+uniform float uIntroProgress;
+uniform vec3 uLocalPointer;
+
+varying float vDepth;
+varying float vMagentaMix;
+varying float vAlpha;
+varying float vIsCoreGlow;
+
+vec3 rotateAroundAxis(vec3 v, vec3 axis, float angle) {
+  float c = cos(angle);
+  float s = sin(angle);
+  return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+}
+
+void main() {
+  float introEase = smoothstep(0.0, 1.0, uIntroProgress);
+
+  if (aLayer > 1.5) {
+    vec4 mvGlow = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    gl_Position = projectionMatrix * mvGlow;
+    float breathPulse = 0.92 + 0.14 * sin(uTime * 1.45);
+    gl_PointSize = aSize * uPixelRatio * breathPulse * (1.0 + uHover * 0.22) * (5.9 / max(-mvGlow.z, 1.0));
+    vDepth = 0.5;
+    vMagentaMix = 0.38 + 0.22 * (0.5 + 0.5 * sin(uTime * 1.45));
+    vAlpha = introEase * (0.28 + 0.1 * sin(uTime * 1.45) + uHover * 0.12);
+    vIsCoreGlow = 1.0;
+    return;
+  }
+
+  vIsCoreGlow = 0.0;
+
+  float orbitSpeed = mix(0.38, 0.72, aLayer) * (1.0 + uHover * 0.85);
+  float angle = uTime * orbitSpeed + aPhase;
+  vec3 orbited = rotateAroundAxis(position, normalize(aOrbitAxis), angle);
+
+  float sphereBreath = 1.0 + sin(uTime * 1.45 + aPhase * 0.35) * 0.065;
+  vec3 pos = orbited * sphereBreath;
+
+  vec3 wander = vec3(
+    sin(uTime * 1.7 + aPhase * 1.3) * aRandomDir.x,
+    cos(uTime * 1.5 + aPhase * 1.7) * aRandomDir.y,
+    sin(uTime * 1.9 + aPhase * 2.1) * aRandomDir.z
+  ) * 0.022;
+  pos += wander;
+
+  vec3 toPointer = pos - uLocalPointer;
+  float ptrDist = length(toPointer);
+  float localSwirl = (1.0 - smoothstep(0.0, 0.28, ptrDist)) * uHover;
+  vec3 randomChaos = normalize(aRandomDir + cross(aOrbitAxis, pos)) * (
+    sin(uTime * 5.2 + aPhase * 3.7) * 0.048 * uHover +
+    localSwirl * 0.045
+  );
+  pos += randomChaos + normalize(pos + vec3(0.0001)) * (uHover * 0.024);
+
+  vec3 finalPos = mix(pos + aRandomDir * 1.2, pos, introEase);
+
+  vec4 mvPosition = modelViewMatrix * vec4(finalPos, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+
+  float normalizedDepth = clamp((finalPos.z / 0.22) * 0.5 + 0.5, 0.0, 1.0);
+  vDepth = normalizedDepth;
+
+  float breathWave = 0.5 + 0.5 * sin(uTime * 1.45 + aPhase * 0.5);
+  vMagentaMix = clamp(0.16 + breathWave * 0.34 + uHover * 0.14, 0.0, 0.64);
+
+  float depthScale = mix(0.65, 1.32, normalizedDepth);
+  float perspectiveSize = aSize * depthScale * uPixelRatio * (5.9 / max(-mvPosition.z, 1.0));
+  gl_PointSize = clamp(perspectiveSize * (1.0 + uHover * 0.18), 1.2, 6.4);
+
+  vAlpha = introEase * mix(0.32, 0.94, normalizedDepth);
+}
+`;
+
+const SPHERE_FRAGMENT_SHADER = /* glsl */ `
+precision highp float;
+
+uniform vec3 uColorObsidian;
+uniform vec3 uColorTerracotta;
+uniform vec3 uColorMagenta;
+
+varying float vDepth;
+varying float vMagentaMix;
+varying float vAlpha;
+varying float vIsCoreGlow;
+
+void main() {
+  vec2 centered = gl_PointCoord - vec2(0.5);
+  float dist = length(centered);
+
+  if (dist > 0.5) {
+    discard;
+  }
+
+  if (vIsCoreGlow > 0.5) {
+    float radialGlow = pow(1.0 - dist * 2.0, 2.2);
+    vec3 glowColor = mix(uColorTerracotta, uColorMagenta, vMagentaMix);
+    gl_FragColor = vec4(glowColor, radialGlow * vAlpha);
+    return;
+  }
+
+  float core = smoothstep(0.5, 0.08, dist);
+  float hotCenter = smoothstep(0.24, 0.0, dist);
+
+  vec3 depthBase = mix(uColorObsidian, uColorTerracotta, smoothstep(0.1, 0.72, vDepth));
+  vec3 particleColor = mix(depthBase, uColorMagenta, vMagentaMix);
+  particleColor = mix(particleColor, vec3(1.0, 0.88, 0.95), hotCenter * vMagentaMix * 0.38);
+
+  gl_FragColor = vec4(particleColor, core * vAlpha);
+}
+`;
 
 function gaussian(dx: number, dy: number, sx: number, sy: number): number {
   return Math.exp(-(dx * dx) / (2 * sx * sx) - (dy * dy) / (2 * sy * sy));
 }
 
-function evaluateAnatomicalFaceDepth(nx: number, ny: number): number | null {
-  const r2 = nx * nx * 1.14 + ny * ny * 0.86;
+function faceDepth(nx: number, ny: number): number | null {
+  const r2 = nx * nx * 1.15 + ny * ny * 0.88;
   if (r2 >= 1.0) return null;
+  let z = Math.sqrt(Math.max(0, 1.0 - r2)) * 0.72;
 
-  let z = Math.sqrt(Math.max(0, 1.0 - r2)) * 0.74;
+  z += gaussian(nx, ny - 0.28, 0.34, 0.08) * 0.14;
 
-  // Supraorbital brow arch
-  z += gaussian(nx, ny - 0.28, 0.34, 0.08) * 0.145;
-
-  // Recessed orbital sockets
   const eyeL = gaussian(nx + 0.25, ny - 0.14, 0.12, 0.075);
   const eyeR = gaussian(nx - 0.25, ny - 0.14, 0.12, 0.075);
-  z -= (eyeL + eyeR) * 0.245;
+  z -= (eyeL + eyeR) * 0.24;
 
-  // Eyelid convexity inside orbital cavity
   const lidL = gaussian(nx + 0.25, ny - 0.14, 0.06, 0.032);
   const lidR = gaussian(nx - 0.25, ny - 0.14, 0.06, 0.032);
-  z += (lidL + lidR) * 0.085;
+  z += (lidL + lidR) * 0.08;
 
-  // Classical Greek nasal bridge, tip & alar wings
-  const noseBridge = gaussian(nx, ny - 0.02, 0.068, 0.22) * 0.265;
-  const noseTip = gaussian(nx, ny + 0.17, 0.085, 0.075) * 0.225;
-  const nostrilL = gaussian(nx + 0.085, ny + 0.21, 0.045, 0.035) * 0.072;
-  const nostrilR = gaussian(nx - 0.085, ny + 0.21, 0.045, 0.035) * 0.072;
+  const noseBridge = gaussian(nx, ny - 0.02, 0.068, 0.22) * 0.26;
+  const noseTip = gaussian(nx, ny + 0.17, 0.085, 0.075) * 0.22;
+  const nostrilL = gaussian(nx + 0.085, ny + 0.21, 0.045, 0.035) * 0.07;
+  const nostrilR = gaussian(nx - 0.085, ny + 0.21, 0.045, 0.035) * 0.07;
   z += noseBridge + noseTip + nostrilL + nostrilR;
 
-  // Zygomatic cheekbones
   const cheekL = gaussian(nx + 0.36, ny + 0.1, 0.16, 0.13);
   const cheekR = gaussian(nx - 0.36, ny + 0.1, 0.16, 0.13);
-  z += (cheekL + cheekR) * 0.135;
+  z += (cheekL + cheekR) * 0.13;
 
-  // Philtrum, upper lip, oral fissure, lower lip
-  const upperLip = gaussian(nx, ny + 0.39, 0.16, 0.038) * 0.115;
-  const mouthCrease = gaussian(nx, ny + 0.44, 0.15, 0.016) * 0.135;
-  const lowerLip = gaussian(nx, ny + 0.49, 0.13, 0.042) * 0.115;
+  const upperLip = gaussian(nx, ny + 0.39, 0.16, 0.038) * 0.11;
+  const mouthCrease = gaussian(nx, ny + 0.44, 0.15, 0.016) * 0.13;
+  const lowerLip = gaussian(nx, ny + 0.49, 0.13, 0.042) * 0.11;
   z += upperLip - mouthCrease + lowerLip;
 
-  // Mentolabial sulcus & chin prominence
-  z -= gaussian(nx, ny + 0.56, 0.12, 0.04) * 0.065;
-  z += gaussian(nx, ny + 0.68, 0.15, 0.11) * 0.125;
+  z -= gaussian(nx, ny + 0.56, 0.12, 0.04) * 0.06;
+  z += gaussian(nx, ny + 0.68, 0.15, 0.11) * 0.12;
 
   return z;
 }
 
-function isInsideBustSilhouette(nx: number, ny: number): boolean {
+function insideFaceSilhouette(nx: number, ny: number): boolean {
   let halfWidth = 0.72;
   if (ny > 0.35) {
     const tTop = (ny - 0.35) / 0.6;
@@ -89,93 +200,69 @@ function isInsideBustSilhouette(nx: number, ny: number): boolean {
   return Math.abs(nx) <= halfWidth && ny <= 0.95 && ny >= -0.9;
 }
 
-function createProceduralBustBuffers(targetCount: number): ParticleMaskBuffers {
-  const positions = new Float32Array(targetCount * 3);
-  const normals = new Float32Array(targetCount * 3);
-  const phases = new Float32Array(targetCount);
-  const accents = new Float32Array(targetCount);
-  const sizes = new Float32Array(targetCount);
-  const shades = new Float32Array(targetCount);
-  const randomScatters = new Float32Array(targetCount * 3);
+function createScanlineFaceBuffers(): ParticleMaskBuffers {
+  const rows = 128;
+  const cols = 152;
 
-  let seed = 1337;
+  let seed = 4219;
   const nextRand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  const rows = 204;
-  const cols = 224;
-  const candidates: Array<{
+  const pts: Array<{
     x: number;
     y: number;
     z: number;
-    nx: number;
-    ny: number;
-    nz: number;
     phase: number;
-    accent: number;
+    isAccent: number;
     size: number;
-    shade: number;
     sx: number;
     sy: number;
     sz: number;
   }> = [];
 
   for (let r = 0; r < rows; r++) {
-    const baseNy = 0.94 - (r / (rows - 1)) * 1.84;
+    const ny = 0.94 - (r / (rows - 1)) * 1.84;
     for (let c = 0; c < cols; c++) {
-      const baseNx = -0.76 + (c / (cols - 1)) * 1.52;
-      const nx = baseNx + (nextRand() - 0.5) * 0.0022;
-      const ny = baseNy + (nextRand() - 0.5) * 0.0022;
+      const nx = -0.76 + (c / (cols - 1)) * 1.52;
+      if (!insideFaceSilhouette(nx, ny)) continue;
 
-      if (!isInsideBustSilhouette(nx, ny)) continue;
-
-      const z = evaluateAnatomicalFaceDepth(nx, ny);
+      const z = faceDepth(nx, ny);
       if (z === null) continue;
 
-      const eps = 0.024;
-      const zx = evaluateAnatomicalFaceDepth(nx + eps, ny);
-      const zy = evaluateAnatomicalFaceDepth(nx, ny + eps);
+      const eps = 0.025;
+      const zx = faceDepth(nx + eps, ny);
+      const zy = faceDepth(nx, ny + eps);
       const dzdx = zx !== null ? (zx - z) / eps : 0;
       const dzdy = zy !== null ? (zy - z) / eps : 0;
 
-      const invLen = 1 / Math.sqrt(dzdx * dzdx + dzdy * dzdy + 1.0);
-      const normX = -dzdx * invLen;
-      const normY = -dzdy * invLen;
-      const normZ = invLen;
+      const len = Math.sqrt(dzdx * dzdx + dzdy * dzdy + 1.0);
+      const normX = -dzdx / len;
+      const normY = -dzdy / len;
+      const normZ = 1.0 / len;
+      const shade = normX * 0.55 + normY * 0.25 + normZ * 0.8;
 
-      const shade = Math.max(
-        0,
-        Math.min(1, normX * 0.55 + normY * 0.25 + normZ * 0.8)
-      );
       const edgeFade = 1.0 - Math.pow(Math.abs(nx) / 0.74, 3.0);
-      const keepProb = 0.48 + (1.0 - shade) * 0.52;
-
-      if (nextRand() > keepProb * edgeFade + 0.24) continue;
+      const keepProb = 0.35 + (1.0 - Math.max(0, Math.min(1, shade))) * 0.65;
+      if (nextRand() > keepProb * edgeFade + 0.18) continue;
 
       const isTerracotta =
-        (nx > 0.12 && shade > 0.75 && nextRand() < 0.42) ||
-        nextRand() < 0.055;
-      const zDisplace = isTerracotta ? (nextRand() - 0.25) * 0.042 : 0;
+        (nx > 0.08 && shade > 0.72 && nextRand() < 0.72) ||
+        nextRand() < 0.08;
+      const jitterZ = isTerracotta ? (nextRand() - 0.3) * 0.035 : 0;
 
       const theta = nextRand() * Math.PI * 2;
       const phi = Math.acos(2 * nextRand() - 1);
       const radius = 0.6 + nextRand() * 1.4;
 
-      candidates.push({
-        x: nx * 0.88,
-        y: ny * 0.98,
-        z: z * 0.96 + zDisplace,
-        nx: normX,
-        ny: normY,
-        nz: normZ,
-        phase: r * 0.11 + c * 0.05,
-        accent: isTerracotta ? 1.0 : 0.0,
-        size: isTerracotta
-          ? 1.85 + nextRand() * 0.8
-          : 1.3 + (1.0 - shade) * 0.7,
-        shade,
+      pts.push({
+        x: nx * 1.12,
+        y: ny * 1.25,
+        z: z * 1.15 + jitterZ,
+        phase: r * 0.12 + c * 0.05,
+        isAccent: isTerracotta ? 1.0 : 0.0,
+        size: isTerracotta ? 2.2 : 2.0,
         sx: Math.sin(phi) * Math.cos(theta) * radius,
         sy: Math.sin(phi) * Math.sin(theta) * radius,
         sz: Math.cos(phi) * radius,
@@ -183,65 +270,57 @@ function createProceduralBustBuffers(targetCount: number): ParticleMaskBuffers {
     }
   }
 
-  const totalCandidates = candidates.length;
-  const finalCount = Math.min(targetCount, totalCandidates);
+  const count = pts.length;
+  const positions = new Float32Array(count * 3);
+  const phases = new Float32Array(count);
+  const accents = new Float32Array(count);
+  const sizes = new Float32Array(count);
+  const randomScatters = new Float32Array(count * 3);
 
-  for (let i = 0; i < finalCount; i++) {
-    const srcIdx = Math.min(
-      totalCandidates - 1,
-      Math.floor((i / finalCount) * totalCandidates)
-    );
-    const p = candidates[srcIdx];
-    const idx3 = i * 3;
-
-    positions[idx3] = p.x;
-    positions[idx3 + 1] = p.y;
-    positions[idx3 + 2] = p.z;
-
-    normals[idx3] = p.nx;
-    normals[idx3 + 1] = p.ny;
-    normals[idx3 + 2] = p.nz;
+  for (let i = 0; i < count; i++) {
+    const p = pts[i];
+    const idx = i * 3;
+    positions[idx] = p.x;
+    positions[idx + 1] = p.y;
+    positions[idx + 2] = p.z;
 
     phases[i] = p.phase;
-    accents[i] = p.accent;
+    accents[i] = p.isAccent;
     sizes[i] = p.size;
-    shades[i] = p.shade;
 
-    randomScatters[idx3] = p.sx;
-    randomScatters[idx3 + 1] = p.sy;
-    randomScatters[idx3 + 2] = p.sz;
+    randomScatters[idx] = p.sx;
+    randomScatters[idx + 1] = p.sy;
+    randomScatters[idx + 2] = p.sz;
   }
 
   return {
-    count: finalCount,
+    count,
     positions,
-    normals,
     phases,
     accents,
     sizes,
-    shades,
     randomScatters,
   };
 }
 
 /**
- * Prepared depth-map + albedo sampler for future 3D face scan assets
+ * Prepared depth-map sampler for future 3D face scan assets
  * (`/textures/face-depth.webp` & `/textures/face-albedo.webp`).
  */
 export function sampleDepthImageDataToBuffers(
-  depthData: ImageData,
-  targetCount = TARGET_PARTICLE_COUNT
+  depthData: ImageData
 ): ParticleMaskBuffers {
   const { width, height, data } = depthData;
-  const buffers = createProceduralBustBuffers(targetCount);
+  const fallback = createScanlineFaceBuffers();
 
   if (width === 0 || height === 0) {
-    return buffers;
+    return fallback;
   }
 
   let cursor = 0;
-  const stepX = Math.max(1, Math.floor(width / 150));
-  const stepY = Math.max(1, Math.floor(height / 150));
+  const targetCount = fallback.count;
+  const stepX = Math.max(1, Math.floor(width / 136));
+  const stepY = Math.max(1, Math.floor(height / 136));
 
   for (let y = 0; y < height && cursor < targetCount; y += stepY) {
     for (let x = 0; x < width && cursor < targetCount; x += stepX) {
@@ -254,15 +333,222 @@ export function sampleDepthImageDataToBuffers(
       const ny = -(y / height - 0.5) * 2.0;
       const idx3 = cursor * 3;
 
-      buffers.positions[idx3] = nx * 0.96;
-      buffers.positions[idx3 + 1] = ny * 1.08;
-      buffers.positions[idx3 + 2] = (depthVal - 0.35) * 1.05;
-      buffers.shades[cursor] = depthVal;
+      fallback.positions[idx3] = nx * 1.12;
+      fallback.positions[idx3 + 1] = ny * 1.25;
+      fallback.positions[idx3 + 2] = (depthVal - 0.35) * 1.15;
       cursor++;
     }
   }
 
-  return buffers;
+  return fallback;
+}
+
+function createEntrySphereGeometry(): THREE.BufferGeometry {
+  const particleCount = 720;
+  const totalCount = particleCount + 1;
+
+  const positions = new Float32Array(totalCount * 3);
+  const phases = new Float32Array(totalCount);
+  const layers = new Float32Array(totalCount);
+  const sizes = new Float32Array(totalCount);
+  const randomDirs = new Float32Array(totalCount * 3);
+  const orbitAxes = new Float32Array(totalCount * 3);
+
+  let seed = 9071;
+  const nextRand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+  for (let i = 0; i < particleCount; i++) {
+    const idx3 = i * 3;
+    const t = i / (particleCount - 1);
+    const yUnit = 1 - t * 2;
+    const radiusAtY = Math.sqrt(Math.max(0, 1 - yUnit * yUnit));
+    const theta = goldenAngle * i;
+
+    const layerRoll = nextRand();
+    let shellRadius = 0.135;
+    let layerFlag = 0.5;
+    if (layerRoll < 0.28) {
+      shellRadius = 0.055 + nextRand() * 0.08;
+      layerFlag = 0.0;
+    } else if (layerRoll > 0.84) {
+      shellRadius = 0.155 + nextRand() * 0.038;
+      layerFlag = 1.0;
+    } else {
+      shellRadius = 0.135 + (nextRand() - 0.5) * 0.024;
+      layerFlag = 0.5;
+    }
+
+    positions[idx3] = Math.cos(theta) * radiusAtY * shellRadius;
+    positions[idx3 + 1] = yUnit * shellRadius;
+    positions[idx3 + 2] = Math.sin(theta) * radiusAtY * shellRadius;
+
+    phases[i] = nextRand() * Math.PI * 2;
+    layers[i] = layerFlag;
+    sizes[i] = 1.7 + nextRand() * 1.9;
+
+    const rTheta = nextRand() * Math.PI * 2;
+    const rPhi = Math.acos(2 * nextRand() - 1);
+    randomDirs[idx3] = Math.sin(rPhi) * Math.cos(rTheta);
+    randomDirs[idx3 + 1] = Math.sin(rPhi) * Math.sin(rTheta);
+    randomDirs[idx3 + 2] = Math.cos(rPhi);
+
+    const aTheta = nextRand() * Math.PI * 2;
+    const aPhi = Math.acos(2 * nextRand() - 1);
+    orbitAxes[idx3] = Math.sin(aPhi) * Math.cos(aTheta);
+    orbitAxes[idx3 + 1] = Math.sin(aPhi) * Math.sin(aTheta);
+    orbitAxes[idx3 + 2] = Math.cos(aPhi);
+  }
+
+  const glowIdx = particleCount;
+  const glowIdx3 = glowIdx * 3;
+  positions[glowIdx3] = 0;
+  positions[glowIdx3 + 1] = 0;
+  positions[glowIdx3 + 2] = 0;
+  phases[glowIdx] = 0;
+  layers[glowIdx] = 2.0;
+  sizes[glowIdx] = 68.0;
+  randomDirs[glowIdx3] = 0;
+  randomDirs[glowIdx3 + 1] = 0;
+  randomDirs[glowIdx3 + 2] = 1;
+  orbitAxes[glowIdx3] = 0;
+  orbitAxes[glowIdx3 + 1] = 1;
+  orbitAxes[glowIdx3 + 2] = 0;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+  geo.setAttribute("aLayer", new THREE.BufferAttribute(layers, 1));
+  geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+  geo.setAttribute("aRandomDir", new THREE.BufferAttribute(randomDirs, 3));
+  geo.setAttribute("aOrbitAxis", new THREE.BufferAttribute(orbitAxes, 3));
+  return geo;
+}
+
+function EntryParticleSphere3D() {
+  const sphereGroupRef = useRef<THREE.Group>(null);
+  const sphereMatRef = useRef<THREE.ShaderMaterial>(null);
+  const hoverStateRef = useRef<{ value: number }>({ value: 0 });
+  const introStateRef = useRef<{ value: number }>({ value: 0 });
+  const localPointerTargetRef = useRef<THREE.Vector3>(
+    new THREE.Vector3(0, 0, 1)
+  );
+  const localPointerCurrentRef = useRef<THREE.Vector3>(
+    new THREE.Vector3(0, 0, 1)
+  );
+
+  const sphereGeometry = useMemo(() => createEntrySphereGeometry(), []);
+
+  const sphereUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uPixelRatio: {
+        value:
+          typeof window !== "undefined"
+            ? Math.min(window.devicePixelRatio || 1, 2)
+            : 1,
+      },
+      uHover: { value: 0 },
+      uIntroProgress: { value: 0 },
+      uLocalPointer: { value: new THREE.Vector3(0, 0, 1) },
+      uColorObsidian: { value: COLOR_OBSIDIAN },
+      uColorTerracotta: { value: COLOR_TERRACOTTA },
+      uColorMagenta: { value: COLOR_NEON_MAGENTA },
+    }),
+    []
+  );
+
+  useEffect(() => {
+    const material = sphereMatRef.current;
+    return () => {
+      sphereGeometry.dispose();
+      material?.dispose();
+    };
+  }, [sphereGeometry]);
+
+  const handleSpherePointerMove = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation();
+    if (!sphereGroupRef.current) return;
+    localPointerTargetRef.current.copy(event.point);
+    sphereGroupRef.current.worldToLocal(localPointerTargetRef.current);
+    usePortfolioStore.getState().setSphereHovered(true);
+  };
+
+  const handleSpherePointerOut = () => {
+    usePortfolioStore.getState().setSphereHovered(false);
+  };
+
+  const handleSphereClick = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    usePortfolioStore.getState().setPhase("gallery");
+  };
+
+  useFrame((state, delta) => {
+    const safeDelta = Math.min(delta, 0.1);
+    const { sphereHovered, pointerNormalized } = usePortfolioStore.getState();
+
+    easing.damp(introStateRef.current, "value", 1.0, 0.48, safeDelta);
+    easing.damp(
+      hoverStateRef.current,
+      "value",
+      sphereHovered ? 1.0 : 0.0,
+      0.16,
+      safeDelta
+    );
+    easing.damp3(
+      localPointerCurrentRef.current,
+      localPointerTargetRef.current,
+      0.12,
+      safeDelta
+    );
+
+    if (sphereMatRef.current) {
+      sphereMatRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+      sphereMatRef.current.uniforms.uHover.value = hoverStateRef.current.value;
+      sphereMatRef.current.uniforms.uIntroProgress.value =
+        introStateRef.current.value;
+      sphereMatRef.current.uniforms.uLocalPointer.value.copy(
+        localPointerCurrentRef.current
+      );
+    }
+
+    if (sphereGroupRef.current) {
+      sphereGroupRef.current.rotation.y =
+        state.clock.elapsedTime * 0.24 + pointerNormalized.x * 0.35;
+      sphereGroupRef.current.rotation.x =
+        Math.sin(state.clock.elapsedTime * 0.4) * 0.12 -
+        pointerNormalized.y * 0.25;
+    }
+  });
+
+  return (
+    <group ref={sphereGroupRef} position={[0, -1.02, 0.45]}>
+      <points geometry={sphereGeometry}>
+        <shaderMaterial
+          ref={sphereMatRef}
+          vertexShader={SPHERE_VERTEX_SHADER}
+          fragmentShader={SPHERE_FRAGMENT_SHADER}
+          uniforms={sphereUniforms}
+          transparent
+          depthWrite={false}
+        />
+      </points>
+
+      <mesh
+        onPointerMove={handleSpherePointerMove}
+        onPointerOver={handleSpherePointerMove}
+        onPointerOut={handleSpherePointerOut}
+        onClick={handleSphereClick}
+      >
+        <sphereGeometry args={[0.3, 16, 16]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+    </group>
+  );
 }
 
 export function ParticleMask() {
@@ -274,10 +560,7 @@ export function ParticleMask() {
   const pointerActiveStateRef = useRef<{ value: number }>({ value: 0 });
   const introStateRef = useRef<{ value: number }>({ value: 0 });
 
-  const buffers = useMemo(
-    () => createProceduralBustBuffers(TARGET_PARTICLE_COUNT),
-    []
-  );
+  const buffers = useMemo(() => createScanlineFaceBuffers(), []);
 
   const geometry = useMemo(() => {
     const geo = new THREE.BufferGeometry();
@@ -285,14 +568,9 @@ export function ParticleMask() {
       "position",
       new THREE.BufferAttribute(buffers.positions, 3)
     );
-    geo.setAttribute(
-      "aNormalDir",
-      new THREE.BufferAttribute(buffers.normals, 3)
-    );
     geo.setAttribute("aPhase", new THREE.BufferAttribute(buffers.phases, 1));
     geo.setAttribute("aAccent", new THREE.BufferAttribute(buffers.accents, 1));
     geo.setAttribute("aSize", new THREE.BufferAttribute(buffers.sizes, 1));
-    geo.setAttribute("aShade", new THREE.BufferAttribute(buffers.shades, 1));
     geo.setAttribute(
       "aRandomScatter",
       new THREE.BufferAttribute(buffers.randomScatters, 3)
@@ -328,12 +606,17 @@ export function ParticleMask() {
 
   const handlePointerMove = (event: ThreeEvent<PointerEvent>) => {
     if (!groupRef.current) return;
-    const localPoint = groupRef.current.worldToLocal(event.point.clone());
-    pointerTargetRef.current.copy(localPoint);
+    pointerTargetRef.current.copy(event.point);
+    groupRef.current.worldToLocal(pointerTargetRef.current);
     pointerActiveTargetRef.current = 1.0;
     usePortfolioStore
       .getState()
-      .setPointerWorld(localPoint.x, localPoint.y, localPoint.z, true);
+      .setPointerWorld(
+        pointerTargetRef.current.x,
+        pointerTargetRef.current.y,
+        pointerTargetRef.current.z,
+        true
+      );
   };
 
   const handlePointerOut = () => {
@@ -350,14 +633,14 @@ export function ParticleMask() {
     easing.damp3(
       pointerCurrentRef.current,
       pointerTargetRef.current,
-      0.11,
+      0.09,
       safeDelta
     );
     easing.damp(
       pointerActiveStateRef.current,
       "value",
       pointerActiveTargetRef.current,
-      0.16,
+      0.14,
       safeDelta
     );
 
@@ -373,48 +656,48 @@ export function ParticleMask() {
     }
 
     if (groupRef.current) {
-      const targetRotY = -0.22 + storeState.pointerNormalized.x * 0.32;
-      const targetRotX = 0.04 - storeState.pointerNormalized.y * 0.16;
+      const targetRotY = storeState.pointerNormalized.x * 0.32;
+      const targetRotX = -storeState.pointerNormalized.y * 0.18;
 
       easing.dampE(
         groupRef.current.rotation,
-        [
-          targetRotX,
-          targetRotY + Math.sin(state.clock.elapsedTime * 0.35) * 0.035,
-          0,
-        ],
-        0.22,
+        [targetRotX, targetRotY, 0],
+        0.2,
         safeDelta
       );
     }
   });
 
   return (
-    <group ref={groupRef} position={[0, 0.46, 0]}>
-      <points geometry={geometry}>
-        <shaderMaterial
-          ref={materialRef}
-          vertexShader={vertexShader}
-          fragmentShader={fragmentShader}
-          uniforms={uniforms}
-          transparent
-          depthWrite={false}
-        />
-      </points>
+    <group>
+      <group ref={groupRef} position={[0, 0.42, 0]}>
+        <points geometry={geometry}>
+          <shaderMaterial
+            ref={materialRef}
+            vertexShader={vertexShader}
+            fragmentShader={fragmentShader}
+            uniforms={uniforms}
+            transparent
+            depthWrite={false}
+          />
+        </points>
 
-      <mesh
-        position={[0, 0, 0.38]}
-        onPointerMove={handlePointerMove}
-        onPointerOut={handlePointerOut}
-      >
-        <planeGeometry args={[3.2, 3.4]} />
-        <meshBasicMaterial
-          transparent
-          opacity={0}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+        <mesh
+          position={[0, 0, 0.38]}
+          onPointerMove={handlePointerMove}
+          onPointerOut={handlePointerOut}
+        >
+          <planeGeometry args={[3.2, 3.4]} />
+          <meshBasicMaterial
+            transparent
+            opacity={0}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      </group>
+
+      <EntryParticleSphere3D />
     </group>
   );
 }

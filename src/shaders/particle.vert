@@ -1,8 +1,6 @@
 attribute float aPhase;
 attribute float aAccent;
 attribute float aSize;
-attribute float aShade;
-attribute vec3 aNormalDir;
 attribute vec3 aRandomScatter;
 
 uniform float uTime;
@@ -13,7 +11,6 @@ uniform float uIntroProgress;
 
 varying float vAccent;
 varying float vDisplacement;
-varying float vShade;
 varying float vAlpha;
 
 vec4 permute(vec4 x) {
@@ -99,43 +96,38 @@ void main() {
   float introEase = smoothstep(0.0, 1.0, uIntroProgress);
   vec3 basePos = mix(position + aRandomScatter * 2.2, position, introEase);
 
-  float breathScale = 1.0 + sin(uTime * 1.15) * 0.015;
+  float breathScale = 1.0 + sin(uTime * 1.1) * 0.015;
   vec3 pos = basePos * breathScale;
+  float wave = mix(
+    sin(uTime * 0.9 + aPhase) * 0.004,
+    sin(uTime * 1.5 + aPhase) * 0.018,
+    aAccent
+  );
+  pos.z += wave;
 
-  float n1 = snoise(basePos * 1.85 + vec3(0.0, uTime * 0.28, aPhase * 0.15));
-  float n2 = snoise(basePos * 3.1 - vec3(uTime * 0.22, 0.0, aPhase * 0.1));
-  float microAmp = mix(0.006, 0.022, aAccent);
+  vec2 deltaXY = pos.xy - uPointer.xy;
+  float distXY = length(deltaXY);
+  float dispersionRadius = 0.36;
 
-  pos += aNormalDir * (n1 * microAmp);
-  pos.x += n2 * microAmp * 0.4;
-  pos.y += cos(uTime * 0.85 + aPhase) * 0.0035;
+  float proximity = (1.0 - smoothstep(0.0, dispersionRadius, distXY)) * uPointerActive;
+  float particleWeight = 0.25 + 0.75 * fract(sin(aPhase * 12.9898) * 43758.5453);
+  float dispersionStrength = proximity * proximity * particleWeight;
 
-  vec3 toParticle = pos - uPointer;
-  toParticle.z *= 0.65;
-  float dist = length(toParticle);
-  float repulsionRadius = 0.68;
+  vec3 scatterDir = normalize(aRandomScatter + vec3(0.0001));
+  float nx = snoise(basePos * 7.5 + vec3(uTime * 2.2, aPhase, 0.0));
+  float ny = snoise(basePos * 7.5 + vec3(0.0, uTime * 2.2, aPhase));
+  float nz = snoise(basePos * 7.5 + vec3(aPhase, 0.0, uTime * 1.8));
+  vec3 microJitter = vec3(nx, ny, nz * 0.35) + scatterDir * 0.65;
 
-  float influence = (1.0 - smoothstep(0.0, repulsionRadius, dist)) * uPointerActive;
-  float elasticForce = influence * influence;
-
-  vec3 repelDir = normalize(toParticle + aNormalDir * 0.45 + vec3(0.0, 0.0, 0.35));
-  float swirl = snoise(pos * 4.2 + vec3(uTime * 1.1));
-  vec3 tangent = normalize(cross(aNormalDir, vec3(0.0, 1.0, 0.15)) + vec3(0.001));
-
-  vec3 displacementVec =
-    repelDir * (elasticForce * 0.32) +
-    tangent * (swirl * elasticForce * 0.08);
-
-  pos += displacementVec;
+  pos += microJitter * (dispersionStrength * 0.052);
 
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
 
-  float perspectiveSize = aSize * uPixelRatio * (7.2 / max(-mvPosition.z, 1.0));
-  gl_PointSize = clamp(perspectiveSize * (1.0 + elasticForce * 0.55), 1.15, 5.2);
+  float perspectiveSize = aSize * uPixelRatio * (5.2 / max(-mvPosition.z, 1.0));
+  gl_PointSize = clamp(perspectiveSize, 1.15, 3.8);
 
   vAccent = aAccent;
-  vDisplacement = clamp(elasticForce * 1.45, 0.0, 1.0);
-  vShade = aShade;
-  vAlpha = introEase * mix(0.78, 0.96, max(aAccent, vDisplacement));
+  vDisplacement = clamp(dispersionStrength * 0.85, 0.0, 1.0);
+  vAlpha = introEase * (0.9 - dispersionStrength * 0.18);
 }

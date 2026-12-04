@@ -48,3 +48,4 @@ node_modules/
 /playwright/.cache/
 /playwright/.auth/
 /.playwright-mcp
+/.agent/plugins/playwright-mcp/.playwright-mcp

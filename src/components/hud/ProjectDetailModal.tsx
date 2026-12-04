@@ -75,9 +75,15 @@ export function ProjectDetailModal() {
     }
 
     if (!activeProjectId) {
-      return;
+      const collapseTimer = window.setTimeout(() => {
+        setIsExpanded(false);
+      }, 0);
+      return () => {
+        window.clearTimeout(collapseTimer);
+      };
     }
 
+    const delayMs = usePortfolioStore.getState().phase === "gallery" ? 240 : 30;
     expandTimerRef.current = window.setTimeout(() => {
       setActiveTab("visual");
       setIsExpanded(true);
@@ -85,7 +91,7 @@ export function ProjectDetailModal() {
         containerRef.current.scrollTop = 0;
       }
       expandTimerRef.current = null;
-    }, 240);
+    }, delayMs);
 
     return () => {
       if (expandTimerRef.current !== null) {
@@ -96,12 +102,27 @@ export function ProjectDetailModal() {
   }, [activeProjectId]);
 
   useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && usePortfolioStore.getState().activeProjectId) {
+        setIsExpanded(false);
+        if (closeTimerRef.current !== null) {
+          window.clearTimeout(closeTimerRef.current);
+        }
+        closeTimerRef.current = window.setTimeout(() => {
+          setActiveProject(null);
+          closeTimerRef.current = null;
+        }, 320);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
+      window.removeEventListener("keydown", handleKeyDown);
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
       }
     };
-  }, []);
+  }, [setActiveProject]);
 
   const displayedId = activeProjectId ?? lastActiveProjectId;
   const project =

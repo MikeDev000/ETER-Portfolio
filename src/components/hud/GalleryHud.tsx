@@ -14,9 +14,12 @@ export function GalleryHud() {
   const currentScrollDeg = usePortfolioStore((state) => state.currentScrollDeg);
   const activeProjectId = usePortfolioStore((state) => state.activeProjectId);
   const setPhase = usePortfolioStore((state) => state.setPhase);
+  const startDimensionalTransition = usePortfolioStore(
+    (state) => state.startDimensionalTransition
+  );
   const stepGallery = usePortfolioStore((state) => state.stepGallery);
 
-  if (phase === "intro") {
+  if (phase !== "gallery") {
     return null;
   }
 
@@ -49,16 +52,14 @@ export function GalleryHud() {
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block" />
               <span className="font-mono text-[13px] leading-[18px] tracking-widest font-medium text-ink-obsidian uppercase">
-                ETER // ARCHIVO
+                ARCHIVO
               </span>
             </div>
             <span
               id="hud-phase-label"
               className="font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian uppercase tabular-nums"
             >
-              {phase === "gallery"
-                ? "FASE 02 · MURO PANORÁMICO 3D"
-                : "FASE 03 · VISTA EDITORIAL PLANA"}
+              Mis Proyectos
             </span>
           </div>
         </div>
@@ -71,12 +72,6 @@ export function GalleryHud() {
               className="font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian tabular-nums"
             >
               {activeWork.coords}
-            </span>
-            <span
-              id="hud-telemetry"
-              className="font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian tabular-nums"
-            >
-              6 OBRAS · ARCO 130°
             </span>
           </div>
 
@@ -105,9 +100,7 @@ export function GalleryHud() {
             <button
               id="btn-toggle-view"
               type="button"
-              onClick={() =>
-                setPhase(phase === "gallery" ? "editorial" : "gallery")
-              }
+              onClick={() => startDimensionalTransition("about")}
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-bg-alabaster text-ink-obsidian border border-stone-travertine rounded-none transition-colors duration-200 hover:border-ink-obsidian cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta"
             >
               <svg
@@ -119,14 +112,14 @@ export function GalleryHud() {
                 strokeWidth="1.25"
                 aria-hidden="true"
               >
-                <rect x="2" y="2" width="12" height="12" />
-                <line x1="2" y1="6" x2="14" y2="6" />
+                <rect x="2.5" y="2.5" width="11" height="11" />
+                <rect x="5.5" y="5.5" width="5" height="5" />
               </svg>
               <span
                 id="toggle-view-text"
                 className="font-mono text-xs leading-4 tracking-wider uppercase"
               >
-                {phase === "gallery" ? "Vista Editorial" : "Muro Espacial 3D"}
+                Acerca de mí
               </span>
             </button>
           </div>
@@ -138,27 +131,20 @@ export function GalleryHud() {
         <div
           id="phase-gallery"
           aria-label="Muro Panorámico Curvo 3D"
-          className="relative z-20 min-h-screen w-full flex flex-col justify-between pointer-events-none select-none"
+          className="fixed inset-0 z-20 flex flex-col justify-between pointer-events-none select-none"
         >
-          {/* Center Curatorial Header */}
-          <div className="pt-24 px-4 sm:px-8 flex items-baseline justify-between max-w-6xl mx-auto w-full">
-            <div>
-              <span className="font-mono text-xs leading-4 tracking-widest text-ink-obsidian uppercase flex items-center gap-2 mb-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block" />
-                CURADURÍA ESPACIAL · ADR-01
-              </span>
-              <h1 className="font-serif text-[28px] leading-[32px] md:text-[40px] md:leading-[44px] tracking-[-0.015em] font-medium text-ink-obsidian">
-                Obras Selectas (I — VI)
-              </h1>
-            </div>
-            <div className="hidden sm:flex flex-col items-end">
+          {/* Center Header */}
+          <div className="relative pt-20 px-4 sm:px-8 flex items-baseline justify-end max-w-6xl mx-auto w-full">
+            <div className="absolute left-1/2 top-20 -translate-x-1/2 flex flex-col items-center text-center">
               <span
                 id="gallery-active-counter"
-                className="font-mono text-[13px] leading-[18px] tracking-[0.8px] font-medium text-ink-obsidian tabular-nums"
+                className="font-mono text-xs sm:text-[13px] leading-[18px] tracking-[0.8px] font-medium text-ink-obsidian tabular-nums whitespace-nowrap"
               >
                 OBRA {activeWork.roman} / VI
               </span>
-              <span className="font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian">
+            </div>
+            <div className="flex flex-col items-end text-right">
+              <span className="hidden sm:block font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian">
                 ARRASTRAR · RUEDA · CLIC PARA ELEVAR
               </span>
             </div>
@@ -207,11 +193,11 @@ export function GalleryHud() {
             </div>
 
             {/* Subtle Arc Progress Indicator */}
-            <div className="hidden md:flex items-center gap-4 bg-bg-alabaster/90 px-3 py-1">
-              <span className="font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian uppercase">
+            <div className="absolute left-1/2 bottom-8 -translate-x-1/2 flex items-center gap-2 sm:gap-4 bg-bg-alabaster/90 px-2.5 sm:px-3 py-1 whitespace-nowrap">
+              <span className="hidden sm:inline font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian uppercase">
                 {activeProjectId ? "EJE Z: ELEVADO" : "EJE Z: REPOSO"}
               </span>
-              <div className="w-40 h-px bg-stone-travertine relative">
+              <div className="w-24 sm:w-40 h-px bg-stone-travertine relative">
                 <div
                   id="gallery-arc-indicator"
                   className="absolute top-0 left-0 h-px bg-accent-terracotta transition-transform duration-150"
@@ -226,12 +212,6 @@ export function GalleryHud() {
                 className="font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian tabular-nums"
               >
                 {currentScrollDeg.toFixed(1)}°
-              </span>
-            </div>
-
-            <div className="text-right bg-bg-alabaster/90 px-2 py-1">
-              <span className="font-mono text-xs leading-4 tracking-[0.6px] text-ink-obsidian">
-                CLIC EN OBRA · INSPECCIÓN
               </span>
             </div>
           </div>

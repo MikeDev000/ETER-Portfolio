@@ -103,6 +103,7 @@ export function ProjectCard3D({ project }: ProjectCard3DProps) {
 
   const zOffsetStateRef = useRef<{ value: number }>({ value: 0 });
   const opacityStateRef = useRef<{ value: number }>({ value: 1 });
+  const pointerTiltRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const borderColorRef = useRef<THREE.Color>(COLOR_BORDER_REST.clone());
 
   const { cardGeometry, borderGeometry, texture } = useMemo(() => {
@@ -255,9 +256,25 @@ export function ProjectCard3D({ project }: ProjectCard3DProps) {
         0.55 +
         zOffsetStateRef.current.value;
 
-      // mousemove = 3D spatial tilt ONLY
-      const tiltY = degToRad(pointerNormalized.x * 4.5 * 0.35);
-      const tiltX = degToRad(-pointerNormalized.y * 3.2 * 0.35);
+      // mousemove = damped 3D spatial perspective articulation (hover NEVER elevates Z)
+      const parallaxScale = activeProjectId ? 0.25 : 1;
+      easing.damp(
+        pointerTiltRef.current,
+        "x",
+        pointerNormalized.x * parallaxScale,
+        0.15,
+        safeDelta
+      );
+      easing.damp(
+        pointerTiltRef.current,
+        "y",
+        pointerNormalized.y * parallaxScale,
+        0.15,
+        safeDelta
+      );
+
+      const tiltY = degToRad(-pointerTiltRef.current.x * 4.6);
+      const tiltX = degToRad(pointerTiltRef.current.y * 3.6);
       const rotY = degToRad(-relativeAngleDeg * 0.85) + tiltY;
 
       groupRef.current.position.set(x, -0.04, z);

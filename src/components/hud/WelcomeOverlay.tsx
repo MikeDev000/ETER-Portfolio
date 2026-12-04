@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
 
 const WELCOME_MESSAGE =
-  "Bienvenido a ETER. Toca la esfera para ingresar al archivo espacial.";
+  "Bienvenido a mi portafolio. Toca la esfera para comenzar.";
 
 export function WelcomeOverlay() {
   const phase = usePortfolioStore((state) => state.phase);
@@ -41,7 +41,7 @@ export function WelcomeOverlay() {
   }
 
   return (
-    <div className="relative z-20 min-h-screen w-full flex flex-col justify-between items-center pointer-events-none select-none">
+    <div className="fixed inset-0 z-20 flex flex-col justify-between items-center pointer-events-none select-none">
       {/* Minimalist Top HUD (100% matched to eter_lobby_del_anfitri_n_ia/code.html) */}
       <header className="relative z-30 w-full px-8 pt-6 flex items-center justify-between pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2 bg-bg-alabaster pr-2">

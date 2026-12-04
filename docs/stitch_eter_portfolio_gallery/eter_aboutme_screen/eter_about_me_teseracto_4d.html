@@ -1,0 +1,696 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ETER — About Me (Teseracto 4D)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-alabaster': '#F8F7F4',
+        'ink-obsidian': '#141413',
+        'accent-terracotta': '#C84B31',
+        'hud-slate': '#64748B',
+        'stone-travertine': '#E5E2DC',
+        'primary': '#141413',
+        'on-primary': '#F8F7F4',
+        'surface': '#F8F7F4',
+        'on-surface': '#141413',
+        'surface-container': '#E5E2DC',
+        'on-surface-variant': '#141413',
+        'outline': '#E5E2DC',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '68px', letterSpacing: '-1.2px', fontWeight: '500' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.8px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'hud-fade': '240ms',
+        'card-contrast': '280ms',
+        'z-elevate': '520ms',
+        'phase-transition': '680ms',
+      },
+      transitionDelay: {
+        'hud-fade': '0ms',
+        'card-contrast': '0ms',
+        'z-elevate': '0ms',
+        'phase-transition': '0ms',
+      },
+      transitionTimingFunction: {
+        'hud-fade': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-contrast': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'z-elevate': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'phase-transition': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.137.5/build/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #141413;
+      color: #F8F7F4;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    #tesseract-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+    }
+    .stage-panel {
+      transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .stage-panel[data-active="false"] {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, 18px, 0) scale(0.98);
+      position: absolute;
+      inset: 0;
+    }
+    .stage-panel[data-active="true"] {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0) scale(1);
+      position: relative;
+    }
+    dialog::backdrop {
+      background-color: rgba(20, 20, 19, 0.86);
+    }
+  </style>
+</head>
+<body class="bg-ink-obsidian text-bg-alabaster font-body antialiased selection:bg-accent-terracotta selection:text-bg-alabaster">
+
+  <!-- Full-Viewport 3D Tesseract Universe Canvas -->
+  <canvas id="tesseract-canvas" aria-hidden="true"></canvas>
+
+  <!-- Dimensional Vignette Scrim (Subtle depth framing, no blur) -->
+  <div class="fixed inset-0 z-10 pointer-events-none bg-gradient-to-b from-ink-obsidian/70 via-transparent to-ink-obsidian/80" aria-hidden="true"></div>
+
+  <!-- Foreground Spatial HUD Shell -->
+  <div id="app-root" class="min-h-[1024px] relative z-20 flex flex-col justify-between px-gutter-xl py-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- =================================================================== -->
+    <!-- TOP HUD TELEMETRY BAR                                               -->
+    <!-- =================================================================== -->
+    <header class="flex items-center justify-between gap-gutter-lg border-b border-stone-travertine/25 pb-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-2 h-2 rounded-full bg-accent-terracotta inline-block"></span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-bg-alabaster tracking-widest uppercase">ETER // ABOUT ME</span>
+        </div>
+        <span class="hidden md:inline-block w-px h-4 bg-stone-travertine/30"></span>
+        <span data-design-text-token="label-md" class="hidden md:inline-block font-label text-label-md text-stone-travertine uppercase tracking-wider">DIMENSIÓN 4D — TESERACTO</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <button id="btn-open-cv-top" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs bg-bg-alabaster text-ink-obsidian border border-bg-alabaster rounded-none transition-colors duration-hud-fade hover:bg-accent-terracotta hover:text-bg-alabaster hover:border-accent-terracotta">
+          <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Descargar CV</span>
+        </button>
+
+        <button id="btn-back-3d" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs bg-ink-obsidian text-bg-alabaster border border-stone-travertine/40 rounded-none transition-colors duration-hud-fade hover:border-bg-alabaster">
+          <svg class="w-3.5 h-3.5 text-accent-terracotta shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+            <path d="M2 5C5.5 3 10.5 3 14 5V11C10.5 13 5.5 13 2 11V5Z"></path>
+          </svg>
+          <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Muro 3D</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- MAIN 4D TRAVERSAL STAGE (Reveals as you advance into Tesseract)     -->
+    <!-- =================================================================== -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center py-gutter-xl">
+
+      <!-- Left Dimensional Depth Rail (4-Stage Navigator) -->
+      <aside aria-label="Navegación dimensional" class="lg:col-span-3 flex lg:flex-col justify-between lg:justify-start gap-gutter-sm">
+        <div class="hidden lg:flex items-center justify-between border-b border-stone-travertine/25 pb-gutter-xs mb-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">EJE Z · PROFUNDIDAD</span>
+          <span id="hud-depth-readout" data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster tabular-nums">Z: 00.0m</span>
+        </div>
+
+        <button type="button" data-stage-btn="0" class="stage-nav-btn text-left px-gutter-md py-gutter-sm border border-accent-terracotta bg-ink-obsidian/90 text-bg-alabaster flex items-center justify-between gap-gutter-sm transition-colors duration-hud-fade">
+          <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">01 · Identidad</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">00m</span>
+        </button>
+
+        <button type="button" data-stage-btn="1" class="stage-nav-btn text-left px-gutter-md py-gutter-sm border border-stone-travertine/25 bg-ink-obsidian/70 text-stone-travertine hover:border-stone-travertine hover:text-bg-alabaster flex items-center justify-between gap-gutter-sm transition-colors duration-hud-fade">
+          <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">02 · Trayectoria</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">25m</span>
+        </button>
+
+        <button type="button" data-stage-btn="2" class="stage-nav-btn text-left px-gutter-md py-gutter-sm border border-stone-travertine/25 bg-ink-obsidian/70 text-stone-travertine hover:border-stone-travertine hover:text-bg-alabaster flex items-center justify-between gap-gutter-sm transition-colors duration-hud-fade">
+          <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">03 · Stack &amp; Valor</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">50m</span>
+        </button>
+
+        <button type="button" data-stage-btn="3" class="stage-nav-btn text-left px-gutter-md py-gutter-sm border border-stone-travertine/25 bg-ink-obsidian/70 text-stone-travertine hover:border-stone-travertine hover:text-bg-alabaster flex items-center justify-between gap-gutter-sm transition-colors duration-hud-fade">
+          <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">04 · Contratación</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">75m</span>
+        </button>
+      </aside>
+
+      <!-- Center / Right Dimensional Content Reveal Container -->
+      <section aria-live="polite" class="lg:col-span-9 relative">
+
+        <!-- STAGE 0: IDENTIDAD & PROPUESTA DE VALOR -->
+        <article id="stage-0" data-stage="0" data-active="true" class="stage-panel bg-ink-obsidian/85 border border-stone-travertine/30 p-gutter-xl flex flex-col gap-gutter-lg max-w-3xl">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-stone-travertine/25 pb-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase tracking-widest flex items-center gap-gutter-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+              DIMENSIÓN 01 · IDENTIDAD &amp; ORIGEN
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">MÉXICO · REMOTO GLOBAL</span>
+          </div>
+
+          <h1 data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-bg-alabaster text-balance">
+            Senior Frontend &amp; Creative Technologist
+          </h1>
+
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-stone-travertine text-pretty">
+            Desarrollo productos digitales de alto rendimiento donde la ingeniería frontend rigurosa (TypeScript, React, Next.js) converge con gráficos 3D en tiempo real (WebGL, WebGPU, GLSL). Más de 5 años transformando ideas complejas en interfaces memorables y escalables.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md border-t border-stone-travertine/25 pt-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">EXPERIENCIA</span>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-bg-alabaster">+5 Años Prod.</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">ESPECIALIDAD</span>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-bg-alabaster">WebGL · UI Systems</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">DISPONIBILIDAD</span>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-bg-alabaster">Inmediata · Full/Freelance</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-stone-travertine/25">
+            <button type="button" data-advance-stage="1" class="px-gutter-lg py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-bg-alabaster hover:bg-accent-terracotta hover:text-bg-alabaster hover:border-accent-terracotta transition-colors duration-hud-fade">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Adentrarse en Trayectoria →</span>
+            </button>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">INGLÉS C1 · ESPAÑOL NATIVO</span>
+          </div>
+        </article>
+
+        <!-- STAGE 1: TRAYECTORIA PROFESIONAL -->
+        <article id="stage-1" data-stage="1" data-active="false" class="stage-panel bg-ink-obsidian/85 border border-stone-travertine/30 p-gutter-xl flex flex-col gap-gutter-lg max-w-3xl">
+          <div class="flex items-center justify-between border-b border-stone-travertine/25 pb-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase tracking-widest flex items-center gap-gutter-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+              DIMENSIÓN 02 · TRAYECTORIA COMPROBADA
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine tabular-nums">2021 — 2026</span>
+          </div>
+
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-bg-alabaster">
+            Impacto técnico en producción
+          </h2>
+
+          <div class="flex flex-col border-t border-stone-travertine/25">
+            <div class="py-gutter-md border-b border-stone-travertine/25 flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-bg-alabaster">Estudio Eter — Lead Creative Technologist</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine tabular-nums shrink-0">2024—2026</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine">
+                Dirección de arquitectura frontend y motores WebGL/WebGPU interactivos a 60 FPS para marcas globales y plataformas de visualización.
+              </p>
+            </div>
+
+            <div class="py-gutter-md border-b border-stone-travertine/25 flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-bg-alabaster">Helios Lab — Senior Graphics &amp; UI Engineer</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine tabular-nums shrink-0">2022—2024</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine">
+                Desarrollo de shaders GLSL personalizados y sistemas de telemetría en tiempo real, reduciendo tiempos de carga en un 42%.
+              </p>
+            </div>
+
+            <div class="py-gutter-md border-b border-stone-travertine/25 flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-bg-alabaster">Ágora Digital — Frontend Architect</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine tabular-nums shrink-0">2021—2022</span>
+              </div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine">
+                Construcción de aplicaciones SaaS escalables con TypeScript, Next.js y sistemas de diseño accesibles multi-producto.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs">
+            <button type="button" data-advance-stage="0" class="px-gutter-md py-gutter-xs border border-stone-travertine/40 text-bg-alabaster hover:border-bg-alabaster">
+              <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">← Volver</span>
+            </button>
+            <button type="button" data-advance-stage="2" class="px-gutter-lg py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-bg-alabaster hover:bg-accent-terracotta hover:text-bg-alabaster hover:border-accent-terracotta transition-colors duration-hud-fade">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Explorar Stack →</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- STAGE 2: STACK & CAPACIDADES -->
+        <article id="stage-2" data-stage="2" data-active="false" class="stage-panel bg-ink-obsidian/85 border border-stone-travertine/30 p-gutter-xl flex flex-col gap-gutter-lg max-w-3xl">
+          <div class="flex items-center justify-between border-b border-stone-travertine/25 pb-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase tracking-widest flex items-center gap-gutter-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+              DIMENSIÓN 03 · STACK &amp; CAPACIDADES
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">ARQUITECTURA FULL-STACK UI</span>
+          </div>
+
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-bg-alabaster">
+            Lo que aporto a tu equipo o proyecto
+          </h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+            <div class="border border-stone-travertine/25 p-gutter-md flex flex-col gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase border-b border-stone-travertine/25 pb-gutter-xs">01 · GRÁFICOS 3D &amp; SHADERS</span>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine">
+                Three.js, WebGPU, GLSL, Raymarching (SDF), optimización de draw calls y experiencias espaciales inmersivas.
+              </p>
+            </div>
+            <div class="border border-stone-travertine/25 p-gutter-md flex flex-col gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase border-b border-stone-travertine/25 pb-gutter-xs">02 · INGENIERÍA FRONTEND</span>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine">
+                TypeScript estricto, React, Next.js, Tailwind CSS, arquitectura limpia, testing y Core Web Vitals al 99+.
+              </p>
+            </div>
+            <div class="border border-stone-travertine/25 p-gutter-md flex flex-col gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase border-b border-stone-travertine/25 pb-gutter-xs">03 · DESIGN SYSTEMS</span>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine">
+                Tokens semánticos, librerías de componentes accesibles, documentación viva y puente directo entre diseño y código.
+              </p>
+            </div>
+            <div class="border border-stone-travertine/25 p-gutter-md flex flex-col gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase border-b border-stone-travertine/25 pb-gutter-xs">04 · PROTOTIPADO DE PRODUCTO</span>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine">
+                De concepto a MVP funcional de alta fidelidad en días, listo para validar con usuarios o inversores.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-gutter-xs">
+            <button type="button" data-advance-stage="1" class="px-gutter-md py-gutter-xs border border-stone-travertine/40 text-bg-alabaster hover:border-bg-alabaster">
+              <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">← Trayectoria</span>
+            </button>
+            <button type="button" data-advance-stage="3" class="px-gutter-lg py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-bg-alabaster hover:bg-accent-terracotta hover:text-bg-alabaster hover:border-accent-terracotta transition-colors duration-hud-fade">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Contratación &amp; Contacto →</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- STAGE 3: CONTRATACIÓN & CONTACTO DIRECTO -->
+        <article id="stage-3" data-stage="3" data-active="false" class="stage-panel bg-ink-obsidian/85 border border-stone-travertine/30 p-gutter-xl flex flex-col gap-gutter-lg max-w-3xl">
+          <div class="flex items-center justify-between border-b border-stone-travertine/25 pb-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster uppercase tracking-widest flex items-center gap-gutter-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+              DIMENSIÓN 04 · NÚCLEO DE CONTACTO
+            </span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">RESPUESTA &lt; 24H</span>
+          </div>
+
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-bg-alabaster">
+            Construyamos algo extraordinario
+          </h2>
+
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-stone-travertine text-pretty">
+            Abierto a posiciones Senior Frontend / Creative Technologist (remoto internacional) y consultoría técnica para productos web de alta exigencia visual.
+          </p>
+
+          <div class="border border-stone-travertine/30 p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">CORREO DIRECTO</span>
+              <span data-design-text-token="title-md" class="font-title text-title-md text-bg-alabaster">archivo@eter.studio</span>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <button id="btn-copy-email" type="button" class="px-gutter-md py-gutter-sm border border-stone-travertine/40 text-bg-alabaster hover:border-bg-alabaster transition-colors duration-hud-fade">
+                <span id="copy-email-label" data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Copiar correo</span>
+              </button>
+              <button id="btn-open-cv-stage" type="button" class="px-gutter-lg py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-bg-alabaster hover:bg-accent-terracotta hover:text-bg-alabaster hover:border-accent-terracotta transition-colors duration-hud-fade">
+                <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Ver CV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-xs border-t border-stone-travertine/25">
+            <div class="flex items-center gap-gutter-lg">
+              <a href="#stage-0" class="font-label text-label-md text-bg-alabaster uppercase hover:text-accent-terracotta"><span data-design-text-token="label-md">GitHub ↗</span></a>
+              <a href="#stage-0" class="font-label text-label-md text-bg-alabaster uppercase hover:text-accent-terracotta"><span data-design-text-token="label-md">LinkedIn ↗</span></a>
+              <a href="#stage-0" class="font-label text-label-md text-bg-alabaster uppercase hover:text-accent-terracotta"><span data-design-text-token="label-md">X / Twitter ↗</span></a>
+            </div>
+            <button type="button" data-advance-stage="0" class="px-gutter-md py-gutter-xs border border-stone-travertine/40 text-bg-alabaster hover:border-bg-alabaster">
+              <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Volver al inicio ↑</span>
+            </button>
+          </div>
+        </article>
+
+      </section>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- BOTTOM HUD BAR (Persistent Console Clock + Traversal Hint)          -->
+    <!-- =================================================================== -->
+    <footer class="flex flex-wrap items-center justify-between gap-gutter-md border-t border-stone-travertine/25 pt-gutter-md">
+      <div class="flex items-center gap-gutter-sm border-l border-b border-bg-alabaster pl-gutter-md pr-gutter-sm pb-gutter-xs">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+        <span id="console-clock-time" data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster tabular-nums tracking-wider">SYS.CLK // 21:49:21</span>
+      </div>
+
+      <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase tracking-wider">
+        SCROLL PARA AVANZAR EN EL TESERACTO · MOUSE PARA PARALAJE 4D
+      </span>
+    </footer>
+
+    <!-- =================================================================== -->
+    <!-- CV SUMMARY DIALOG                                                   -->
+    <!-- =================================================================== -->
+    <dialog id="cv-dialog" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="cv-dialog-title" class="bg-ink-obsidian text-bg-alabaster border border-stone-travertine/40 rounded-none p-gutter-xl max-w-2xl w-[92vw] m-auto">
+      <header class="flex items-start justify-between border-b border-stone-travertine/25 pb-gutter-md mb-gutter-lg">
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase tracking-wider block mb-gutter-xs">CURRÍCULUM VITAE · 2026</span>
+          <h2 id="cv-dialog-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-bg-alabaster">ETER — Senior Frontend &amp; WebGL</h2>
+        </div>
+        <button id="btn-close-cv" type="button" aria-label="Cerrar resumen de CV" class="w-11 h-11 inline-flex items-center justify-center border border-stone-travertine/30 text-bg-alabaster hover:border-bg-alabaster">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+            <line x1="3" y1="3" x2="13" y2="13"></line>
+            <line x1="13" y1="3" x2="3" y2="13"></line>
+          </svg>
+        </button>
+      </header>
+      <div class="flex flex-col gap-gutter-md mb-gutter-lg">
+        <p data-design-text-token="body-md" class="font-body text-body-md text-stone-travertine text-pretty">
+          +5 años diseñando y programando aplicaciones web escalables, experiencias espaciales WebGL/WebGPU y sistemas de diseño de alta precisión.
+        </p>
+        <div class="border border-stone-travertine/25 p-gutter-md flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-bg-alabaster">ETER_CV_2026_DEV.PDF · 420 KB</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine uppercase">DISPONIBLE PARA DESCARGA</span>
+        </div>
+      </div>
+      <footer class="flex items-center justify-between border-t border-stone-travertine/25 pt-gutter-md">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-stone-travertine">archivo@eter.studio</span>
+        <button id="btn-cv-confirm" type="button" class="px-gutter-lg py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-bg-alabaster hover:bg-accent-terracotta hover:text-bg-alabaster hover:border-accent-terracotta transition-colors duration-hud-fade">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Cerrar</span>
+        </button>
+      </footer>
+    </dialog>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 1. 3D INTERSTELLAR TESSERACT UNIVERSE (Three.js)
+      // =====================================================================
+      var canvas = document.getElementById('tesseract-canvas');
+      var hasWebGL = typeof THREE !== 'undefined' && canvas;
+      var targetDepthProgress = 0; // 0.0 -> 1.0 across 4 stages
+      var smoothDepthProgress = 0;
+      var mouseX = 0, mouseY = 0;
+      var smoothMouseX = 0, smoothMouseY = 0;
+
+      if (hasWebGL) {
+        try {
+          var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.setClearColor(0x141413, 1);
+
+          var scene = new THREE.Scene();
+          scene.fog = new THREE.FogExp2(0x141413, 0.022);
+
+          var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 180);
+          camera.position.set(0, 0, 12);
+
+          // Tesseract Architectural Corridor Group
+          var tesseractGroup = new THREE.Group();
+          scene.add(tesseractGroup);
+
+          var warmMat = new THREE.LineBasicMaterial({ color: 0xC84B31, transparent: true, opacity: 0.65 });
+          var lightMat = new THREE.LineBasicMaterial({ color: 0xF8F7F4, transparent: true, opacity: 0.35 });
+          var slateMat = new THREE.LineBasicMaterial({ color: 0x64748B, transparent: true, opacity: 0.45 });
+
+          // Build concentric 3D lattice rings along Z (-90 to +10)
+          var ringCount = 26;
+          for (var i = 0; i < ringCount; i++) {
+            var zPos = 8 - i * 4.0;
+            var size = 14 + (i % 3) * 2.5;
+            var boxGeo = new THREE.BoxGeometry(size, size * 0.72, 0.4);
+            var edges = new THREE.EdgesGeometry(boxGeo);
+            var mat = (i % 4 === 0) ? warmMat : (i % 2 === 0 ? lightMat : slateMat);
+            var frame = new THREE.LineSegments(edges, mat);
+            frame.position.set(0, 0, zPos);
+            tesseractGroup.add(frame);
+
+            // Striated vertical & horizontal dimensional light beams (Interstellar books/time strings)
+            var beamGeo = new THREE.PlaneGeometry(0.06, size * 1.4);
+            var beamMat = new THREE.MeshBasicMaterial({
+              color: (i % 3 === 0) ? 0xC84B31 : 0xE5E2DC,
+              transparent: true,
+              opacity: (i % 3 === 0) ? 0.22 : 0.10,
+              side: THREE.DoubleSide
+            });
+            for (var b = -2; b <= 2; b++) {
+              if (b === 0) continue;
+              var vBeam = new THREE.Mesh(beamGeo, beamMat);
+              vBeam.position.set(b * 3.4, 0, zPos - 1.5);
+              tesseractGroup.add(vBeam);
+            }
+          }
+
+          // Long Z-axis corridor rails
+          var railPositions = [
+            [-7, -5], [7, -5], [-7, 5], [7, 5],
+            [-3.5, -5], [3.5, -5], [-3.5, 5], [3.5, 5],
+            [-7, 0], [7, 0]
+          ];
+          railPositions.forEach(function (pos, idx) {
+            var pts = [new THREE.Vector3(pos[0], pos[1], 14), new THREE.Vector3(pos[0], pos[1], -100)];
+            var railGeo = new THREE.BufferGeometry().setFromPoints(pts);
+            var rail = new THREE.Line(railGeo, idx % 3 === 0 ? warmMat : slateMat);
+            tesseractGroup.add(rail);
+          });
+
+          // Floating 4D Hypercube Core in the center-distance
+          var hypercubeGroup = new THREE.Group();
+          hypercubeGroup.position.set(2.5, 0.5, -18);
+          scene.add(hypercubeGroup);
+
+          var outerCube = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(5.5, 5.5, 5.5)), lightMat);
+          var innerCube = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.8, 2.8, 2.8)), warmMat);
+          hypercubeGroup.add(outerCube);
+          hypercubeGroup.add(innerCube);
+
+          // Dimensional Dust Particles
+          var pCount = 420;
+          var pGeo = new THREE.BufferGeometry();
+          var pPos = new Float32Array(pCount * 3);
+          for (var p = 0; p < pCount; p++) {
+            pPos[p * 3] = (Math.random() - 0.5) * 24;
+            pPos[p * 3 + 1] = (Math.random() - 0.5) * 16;
+            pPos[p * 3 + 2] = 10 - Math.random() * 105;
+          }
+          pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+          var pMat = new THREE.PointsMaterial({ color: 0xF8F7F4, size: 0.08, transparent: true, opacity: 0.55 });
+          var particles = new THREE.Points(pGeo, pMat);
+          scene.add(particles);
+
+          window.addEventListener('resize', function () {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+          });
+
+          var clock = new THREE.Clock();
+          function renderLoop() {
+            requestAnimationFrame(renderLoop);
+            var elapsed = clock.getElapsedTime();
+
+            smoothDepthProgress += (targetDepthProgress - smoothDepthProgress) * 0.06;
+            smoothMouseX += (mouseX - smoothMouseX) * 0.06;
+            smoothMouseY += (mouseY - smoothMouseY) * 0.06;
+
+            // Camera advances along Z-axis from +12 down to -63
+            var targetZ = 12 - smoothDepthProgress * 75;
+            camera.position.z = targetZ;
+            camera.position.x = smoothMouseX * 2.2;
+            camera.position.y = -smoothMouseY * 1.4;
+            camera.lookAt(smoothMouseX * 0.6, -smoothMouseY * 0.4, targetZ - 24);
+
+            // Subtle 4D rotation on hypercube core
+            hypercubeGroup.position.z = targetZ - 22;
+            outerCube.rotation.x = elapsed * 0.14;
+            outerCube.rotation.y = elapsed * 0.21;
+            innerCube.rotation.x = -elapsed * 0.28;
+            innerCube.rotation.z = elapsed * 0.19;
+
+            tesseractGroup.rotation.z = smoothMouseX * 0.04;
+
+            renderer.render(scene, camera);
+          }
+          renderLoop();
+        } catch (err) {
+          // Graceful fallback if WebGL is unavailable
+        }
+      }
+
+      // =====================================================================
+      // 2. STAGE NAVIGATION & SCROLL/WHEEL DEPTH TRAVERSAL
+      // =====================================================================
+      var currentStage = 0;
+      var stagePanels = document.querySelectorAll('.stage-panel');
+      var stageBtns = document.querySelectorAll('.stage-nav-btn');
+      var depthReadout = document.getElementById('hud-depth-readout');
+      var stageDepths = ['00.0m', '25.0m', '50.0m', '75.0m'];
+
+      function setStage(index) {
+        if (index < 0) index = 0;
+        if (index > 3) index = 3;
+        currentStage = index;
+        targetDepthProgress = index / 3;
+
+        if (depthReadout) {
+          depthReadout.textContent = 'Z: ' + stageDepths[index];
+        }
+
+        stagePanels.forEach(function (panel) {
+          var isMatch = parseInt(panel.getAttribute('data-stage'), 10) === index;
+          panel.setAttribute('data-active', isMatch ? 'true' : 'false');
+        });
+
+        stageBtns.forEach(function (btn) {
+          var isMatch = parseInt(btn.getAttribute('data-stage-btn'), 10) === index;
+          if (isMatch) {
+            btn.className = 'stage-nav-btn text-left px-gutter-md py-gutter-sm border border-accent-terracotta bg-ink-obsidian/90 text-bg-alabaster flex items-center justify-between gap-gutter-sm transition-colors duration-hud-fade';
+          } else {
+            btn.className = 'stage-nav-btn text-left px-gutter-md py-gutter-sm border border-stone-travertine/25 bg-ink-obsidian/70 text-stone-travertine hover:border-stone-travertine hover:text-bg-alabaster flex items-center justify-between gap-gutter-sm transition-colors duration-hud-fade';
+          }
+        });
+      }
+
+      stageBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setStage(parseInt(btn.getAttribute('data-stage-btn'), 10));
+        });
+      });
+
+      document.querySelectorAll('[data-advance-stage]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setStage(parseInt(btn.getAttribute('data-advance-stage'), 10));
+        });
+      });
+
+      // Mouse parallax tracking
+      window.addEventListener('mousemove', function (e) {
+        var w = window.innerWidth || 1280;
+        var h = window.innerHeight || 800;
+        mouseX = (e.clientX / w - 0.5) * 2;
+        mouseY = (e.clientY / h - 0.5) * 2;
+      });
+
+      // Wheel traversal through 4 dimensions (debounced step)
+      var lastWheelTime = 0;
+      window.addEventListener('wheel', function (e) {
+        var now = Date.now();
+        if (now - lastWheelTime < 450) return;
+        if (Math.abs(e.deltaY) > 18) {
+          lastWheelTime = now;
+          if (e.deltaY > 0 && currentStage < 3) {
+            setStage(currentStage + 1);
+          } else if (e.deltaY < 0 && currentStage > 0) {
+            setStage(currentStage - 1);
+          }
+        }
+      }, { passive: true });
+
+      // =====================================================================
+      // 3. CV DIALOG, COPY EMAIL & PERSISTENT CONSOLE CLOCK
+      // =====================================================================
+      var cvDialog = document.getElementById('cv-dialog');
+      function showCv() {
+        if (typeof cvDialog.showModal === 'function') cvDialog.showModal();
+        else cvDialog.setAttribute('open', '');
+      }
+      function hideCv() {
+        if (typeof cvDialog.close === 'function') cvDialog.close();
+        else cvDialog.removeAttribute('open');
+      }
+      document.getElementById('btn-open-cv-top').addEventListener('click', showCv);
+      document.getElementById('btn-open-cv-stage').addEventListener('click', showCv);
+      document.getElementById('btn-close-cv').addEventListener('click', hideCv);
+      document.getElementById('btn-cv-confirm').addEventListener('click', hideCv);
+
+      var btnCopy = document.getElementById('btn-copy-email');
+      var copyLabel = document.getElementById('copy-email-label');
+      btnCopy.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('archivo@eter.studio').catch(function () {});
+        }
+        copyLabel.textContent = 'Correo copiado';
+        setTimeout(function () {
+          copyLabel.textContent = 'Copiar correo';
+        }, 1800);
+      });
+
+      var clockEl = document.getElementById('console-clock-time');
+      function updateClock() {
+        if (!clockEl) return;
+        var now = new Date();
+        var hh = String(now.getHours()).padStart(2, '0');
+        var mm = String(now.getMinutes()).padStart(2, '0');
+        var ss = String(now.getSeconds()).padStart(2, '0');
+        clockEl.textContent = 'SYS.CLK // ' + hh + ':' + mm + ':' + ss;
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,677 @@
+<!DOCTYPE html><html lang="es" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ETER — Vista Editorial v2</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-alabaster': '#F8F7F4',
+        'ink-obsidian': '#141413',
+        'accent-terracotta': '#C84B31',
+        'hud-slate': '#64748B',
+        'stone-travertine': '#E5E2DC',
+        'primary': '#141413',
+        'on-primary': '#F8F7F4',
+        'surface': '#F8F7F4',
+        'on-surface': '#141413',
+        'surface-container': '#E5E2DC',
+        'on-surface-variant': '#141413',
+        'outline': '#E5E2DC',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '68px', letterSpacing: '-1.2px', fontWeight: '500' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'headline-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.6px', fontWeight: '500' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '500' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.8px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'hud-fade': '240ms',
+        'card-contrast': '280ms',
+        'z-elevate': '520ms',
+        'phase-transition': '680ms',
+      },
+      transitionDelay: {
+        'hud-fade': '0ms',
+        'card-contrast': '0ms',
+        'z-elevate': '0ms',
+        'phase-transition': '0ms',
+      },
+      transitionTimingFunction: {
+        'hud-fade': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-contrast': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'z-elevate': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'phase-transition': 'cubic-bezier(0.16, 1, 0.3, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #F8F7F4;
+      color: #141413;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    @media (pointer: fine) {
+      body.has-custom-cursor,
+      body.has-custom-cursor * {
+        cursor: none !important;
+      }
+    }
+    #editorial-cursor {
+      pointer-events: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 95;
+      transform: translate3d(-100px, -100px, 0);
+      transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    }
+    .parallax-layer {
+      will-change: transform;
+    }
+    dialog::backdrop {
+      background-color: rgba(248, 247, 244, 0.90);
+    }
+  </style>
+</head>
+<body class="has-custom-cursor bg-bg-alabaster text-ink-obsidian font-body antialiased selection:bg-accent-terracotta selection:text-bg-alabaster">
+
+  <!-- Interactive Custom Cursor -->
+  <div id="editorial-cursor" class="w-5 h-5 rounded-full border border-ink-obsidian bg-transparent flex items-center justify-center opacity-0" aria-hidden="true">
+    <span id="editorial-cursor-glyph" class="font-label text-label-md text-ink-obsidian leading-none hidden"></span>
+    <span id="editorial-cursor-dot" class="w-1 h-1 rounded-full bg-accent-terracotta"></span>
+  </div>
+
+  <!-- Root Split-Rail Architecture -->
+  <div id="app-root" class="min-h-[1024px] flex flex-col lg:flex-row bg-bg-alabaster text-ink-obsidian" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- =================================================================== -->
+    <!-- LEFT ARCHITECTURAL INDEX RAIL                                       -->
+    <!-- =================================================================== -->
+    <aside aria-label="Índice editorial" class="lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-stone-travertine bg-bg-alabaster px-gutter-xl py-gutter-lg lg:py-gutter-xl flex flex-col justify-between gap-gutter-xl lg:sticky lg:top-0 lg:h-[1024px]" data-stitch-vh="lg:h-[1024px]===lg:h-screen">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Mark -->
+        <div class="flex items-center justify-between lg:flex-col lg:items-start gap-gutter-sm border-b border-stone-travertine pb-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-2 h-2 rounded-full bg-accent-terracotta inline-block"></span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-ink-obsidian tracking-widest uppercase">ETER</span>
+          </div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">ARCHIVO EDITORIAL</span>
+        </div>
+
+        <!-- Vertical Curatorial Navigation -->
+        <nav aria-label="Secciones del archivo" class="hidden lg:flex flex-col gap-gutter-sm">
+          <a href="#perfil" data-cursor="link" class="group flex items-center justify-between py-gutter-xs border-b border-stone-travertine text-ink-obsidian hover:text-accent-terracotta transition-colors duration-hud-fade">
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">01 · Sobre Mí</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">→</span>
+          </a>
+          <a href="#obras" data-cursor="link" class="group flex items-center justify-between py-gutter-xs border-b border-stone-travertine text-ink-obsidian hover:text-accent-terracotta transition-colors duration-hud-fade">
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">02 · Obras (I—VI)</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">→</span>
+          </a>
+          <a href="#herramientas" data-cursor="link" class="group flex items-center justify-between py-gutter-xs border-b border-stone-travertine text-ink-obsidian hover:text-accent-terracotta transition-colors duration-hud-fade">
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">03 · Herramientas</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">→</span>
+          </a>
+          <a href="#contacto" data-cursor="link" class="group flex items-center justify-between py-gutter-xs border-b border-stone-travertine text-ink-obsidian hover:text-accent-terracotta transition-colors duration-hud-fade">
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">04 · Contacto</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">→</span>
+          </a>
+        </nav>
+
+        <!-- Dual Experience Switch -->
+        <div class="flex items-center lg:flex-col lg:items-stretch gap-gutter-sm">
+          <button id="btn-switch-3d" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" data-cursor="action" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-ink-obsidian rounded-none transition-colors duration-hud-fade ease-hud-fade hover:bg-ink-obsidian hover:text-bg-alabaster focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta">
+            <svg class="w-3.5 h-3.5 text-accent-terracotta shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+              <path d="M2 5C5.5 3 10.5 3 14 5V11C10.5 13 5.5 13 2 11V5Z"></path>
+            </svg>
+            <span data-design-text-token="label-md" class="font-label text-label-md uppercase tracking-wider">Vista Muro 3D</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Spacer for Fixed Bottom-Left Console Clock -->
+      <div class="hidden lg:block h-10" aria-hidden="true"></div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- RIGHT CURATED EDITORIAL CANVAS                                      -->
+    <!-- =================================================================== -->
+    <main class="flex-1 min-w-0 px-gutter-xl py-gutter-xl flex flex-col gap-section">
+
+      <!-- ================================================================= -->
+      <!-- 01. SOBRE MÍ — OPENING MONOGRAPH SPREAD (Before Projects)         -->
+      <!-- ================================================================= -->
+      <section id="perfil" aria-labelledby="heading-perfil" class="pb-gutter-xl border-b border-ink-obsidian grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+        <div class="lg:col-span-7 flex flex-col gap-gutter-lg parallax-layer" data-parallax="0.6">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-widest">01 · PERFIL &amp; DIRECCIÓN TÉCNICA</span>
+          </div>
+
+          <h1 id="heading-perfil" data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-ink-obsidian text-balance">
+            Arquitectura espacial y sistemas visuales en tiempo real.
+          </h1>
+
+          <p data-design-text-token="body-lg" class="font-body text-body-lg text-ink-obsidian max-w-xl text-pretty">
+            Soy ingeniero gráfico y diseñador de interfaces. Construyo experiencias WebGL, WebGPU y sistemas editoriales donde la precisión clínica de la telemetría convive con la calma de una galería clásica.
+          </p>
+
+          <!-- Trajectory Ledger -->
+          <div class="flex flex-col border-t border-stone-travertine pt-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-stone-travertine">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">ESTUDIO ETER · LEAD TECHNOLOGIST</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums shrink-0">2024—2026</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-stone-travertine">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">HELIOS LAB · GRAPHICS ENGINEER</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums shrink-0">2022—2024</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-stone-travertine">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">ÁGORA DIGITAL · FRONTEND ARCHITECT</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums shrink-0">2021—2022</span>
+            </div>
+          </div>
+
+          <!-- Primary Actions -->
+          <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+            <button id="btn-open-cv-hero" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" data-cursor="action" type="button" class="inline-flex items-center justify-center px-gutter-lg py-gutter-sm bg-ink-obsidian text-bg-alabaster border border-ink-obsidian rounded-none transition-colors duration-hud-fade ease-hud-fade hover:bg-accent-terracotta hover:border-accent-terracotta focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent-terracotta">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Descargar CV</span>
+            </button>
+            <a href="#contacto" data-cursor="link" class="inline-flex items-center justify-center px-gutter-lg py-gutter-sm bg-bg-alabaster text-ink-obsidian border border-stone-travertine rounded-none transition-colors duration-hud-fade ease-hud-fade hover:border-ink-obsidian">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Contacto Directo</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Sculptural Portrait Plate with 2.5D Parallax -->
+        <div class="lg:col-span-5 flex flex-col gap-gutter-sm border border-stone-travertine p-gutter-md bg-bg-alabaster parallax-layer" data-parallax="1.15">
+          <div class="flex items-center justify-between border-b border-stone-travertine pb-gutter-xs">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">FIG. 00 // ETER</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">MADRID · ES</span>
+          </div>
+          <div class="aspect-[4/5] w-full overflow-hidden bg-stone-travertine">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDIJbAU9k_LvYaahA0n0M1paItzsjsB2JDSR8XUIRx3-Ckal3uKqHeDChBwSi1D8ZG3gXoO1nYyfKgUJ9LPsO3dStiLFezZ8Dq5Jae2XOhPW9O7uc4ONdv8SlSPftym0LOnwZjCaDCZe3s14L7qPQwkOzbcSDEH1GqAfu8uRYrulLbbCg9TbbnKFHg5lw6o2_5WufF3NmQ8M4gYGJE0Iq1qcarDI5CLBMHD8DTSvU0rw-rSWXnBy8KG" alt="Escultura clásica con escaneo láser ETER" class="w-full h-full object-cover">
+          </div>
+          <div class="flex items-center justify-between pt-gutter-xs border-t border-stone-travertine">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">WEBGL · WEBGPU · GLSL</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">60 FPS</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 02. OBRAS SELECTAS (I — VI) — ASYMMETRIC CURATED EXHIBITION       -->
+      <!-- ================================================================= -->
+      <section id="obras" aria-labelledby="heading-obras" class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center justify-between border-b border-stone-travertine pb-gutter-sm">
+          <h2 id="heading-obras" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-ink-obsidian">Obras Selectas (I — VI)</h2>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">CATÁLOGO 2024 — 2026</span>
+        </div>
+
+        <!-- Featured Exhibition Spread (Obra I) -->
+        <article id="featured-work-spread" data-cursor="card" data-work-id="obra-01" class="border border-stone-travertine bg-bg-alabaster p-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center transition-colors duration-card-contrast hover:border-ink-obsidian">
+          <div class="lg:col-span-7 aspect-[16/10] w-full overflow-hidden bg-stone-travertine">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDcw0-YtEIjqtF8UG0HR-CNOQ1HAYwfyiCRBluVW04X1JwxX0J-x7kdkOzjog1aDw9bRwymfaaAkLn7RECTr2D0WbqAu4LiWGdli8bdA31pRyx10jh-IavblaNak4bezOOxgze5cPEODmaDKrD_pnFjh16Sej-FwM3WtdITEL7IYBv0sZZPNpxrCllauwso8bieL4OPd9unMef3eB7SdeRTWxuF9li0ZMfEEhH1BNWqP5bQL6rTS_4R39M" alt="Monolito Sintético" class="parallax-layer w-full h-full object-cover" data-parallax="1.0">
+          </div>
+          <div class="lg:col-span-5 flex flex-col justify-between gap-gutter-lg h-full">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between border-b border-stone-travertine pb-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">OBRA DESTACADA · I</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">2026</span>
+              </div>
+              <h3 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-ink-obsidian">I · Monolito Sintético</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-ink-obsidian text-pretty">
+                Estudio espacial sobre proporciones dóricas traducidas a campos de distancia firmados (SDF) en tiempo real.
+              </p>
+            </div>
+            <div class="flex items-center justify-between border-t border-stone-travertine pt-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">Shaders GLSL · SDF</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-wider">Abrir Ficha →</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Asymmetric 2-Column Gallery (Obras II — V) -->
+        <div id="editorial-works-grid" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-xl items-stretch">
+          <!-- Populated dynamically with Obras II–V -->
+        </div>
+
+        <!-- Closing Monograph Plate (Obra VI) -->
+        <article id="closing-work-spread" data-cursor="card" data-work-id="obra-06" class="border border-stone-travertine bg-bg-alabaster p-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center transition-colors duration-card-contrast hover:border-ink-obsidian">
+          <div class="lg:col-span-5 flex flex-col justify-between gap-gutter-lg h-full order-2 lg:order-1">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between border-b border-stone-travertine pb-gutter-xs">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">ARCHIVO · VI</span>
+                <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums">2024</span>
+              </div>
+              <h3 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-ink-obsidian">VI · Archivo Éter</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-ink-obsidian text-pretty">
+                Digitalización fotogramétrica y escaneo LiDAR de fragmentos escultóricos clásicos convertidos en nubes de puntos interactivas.
+              </p>
+            </div>
+            <div class="flex items-center justify-between border-t border-stone-travertine pt-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">Nubes LiDAR · Three.js</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-wider">Abrir Ficha →</span>
+            </div>
+          </div>
+          <div class="lg:col-span-7 aspect-[16/9] w-full overflow-hidden bg-stone-travertine order-1 lg:order-2">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDIJbAU9k_LvYaahA0n0M1paItzsjsB2JDSR8XUIRx3-Ckal3uKqHeDChBwSi1D8ZG3gXoO1nYyfKgUJ9LPsO3dStiLFezZ8Dq5Jae2XOhPW9O7uc4ONdv8SlSPftym0LOnwZjCaDCZe3s14L7qPQwkOzbcSDEH1GqAfu8uRYrulLbbCg9TbbnKFHg5lw6o2_5WufF3NmQ8M4gYGJE0Iq1qcarDI5CLBMHD8DTSvU0rw-rSWXnBy8KG" alt="Archivo Éter" class="parallax-layer w-full h-full object-cover" data-parallax="0.9">
+          </div>
+        </article>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 03. HERRAMIENTAS & 04. CONTACTO                                   -->
+      <!-- ================================================================= -->
+      <div class="border-t border-ink-obsidian pt-gutter-xl pb-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+        <section id="herramientas" aria-labelledby="heading-herramientas" class="lg:col-span-6 flex flex-col gap-gutter-md">
+          <h2 id="heading-herramientas" data-design-text-token="headline-md" class="font-headline text-headline-md text-ink-obsidian">Tecnologías y Herramientas</h2>
+          <div class="flex flex-col border-t border-stone-travertine">
+            <div class="flex items-center justify-between gap-gutter-md py-gutter-sm border-b border-stone-travertine">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase shrink-0">GRÁFICOS</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian text-right">Three.js · WebGPU · GLSL · SDF</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-md py-gutter-sm border-b border-stone-travertine">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase shrink-0">SISTEMAS</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian text-right">TypeScript · Next.js · Tailwind</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-md py-gutter-sm border-b border-stone-travertine">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase shrink-0">TELEMETRÍA</span>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian text-right">WebAudio · D3 · LiDAR</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="contacto" aria-labelledby="heading-contacto" class="lg:col-span-6 flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 id="heading-contacto" data-design-text-token="headline-md" class="font-headline text-headline-md text-ink-obsidian">Contacto</h2>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">MADRID · REMOTO</span>
+          </div>
+
+          <div class="border border-stone-travertine p-gutter-md bg-bg-alabaster flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-ink-obsidian">archivo@eter.studio</span>
+              <div class="flex items-center gap-gutter-md">
+                <a href="#obras" data-cursor="link" class="font-label text-label-md text-ink-obsidian uppercase hover:text-accent-terracotta"><span data-design-text-token="label-md">GitHub ↗</span></a>
+                <a href="#obras" data-cursor="link" class="font-label text-label-md text-ink-obsidian uppercase hover:text-accent-terracotta"><span data-design-text-token="label-md">LinkedIn ↗</span></a>
+                <a href="#obras" data-cursor="link" class="font-label text-label-md text-ink-obsidian uppercase hover:text-accent-terracotta"><span data-design-text-token="label-md">Are.na ↗</span></a>
+              </div>
+            </div>
+            <button id="btn-copy-email" data-cursor="action" type="button" class="px-gutter-md py-gutter-xs border border-stone-travertine bg-bg-alabaster text-ink-obsidian font-label text-label-md uppercase tracking-wider hover:border-ink-obsidian transition-colors duration-hud-fade shrink-0">
+              <span id="copy-email-label" data-design-text-token="label-md">Copiar correo</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+    </main>
+
+    <!-- Persistent Console Clock (Fixed Bottom-Left Always Present) -->
+    <aside id="console-clock-hud" aria-label="Reloj de consola del sistema" class="fixed bottom-gutter-lg left-gutter-xl z-40 bg-bg-alabaster border-l border-b border-ink-obsidian pl-gutter-md pr-gutter-sm pb-gutter-xs pt-gutter-xs flex items-center gap-gutter-sm pointer-events-none">
+      <span class="w-1.5 h-1.5 rounded-full bg-accent-terracotta inline-block"></span>
+      <span id="console-clock-time" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums tracking-wider">SYS.CLK // 17:26:41</span>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- CV SUMMARY DIALOG                                                   -->
+    <!-- =================================================================== -->
+    <dialog id="cv-dialog" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="cv-dialog-title" class="bg-bg-alabaster text-ink-obsidian border border-ink-obsidian rounded-none p-gutter-xl max-w-2xl w-[92vw] m-auto">
+      <header class="flex items-start justify-between border-b border-stone-travertine pb-gutter-md mb-gutter-lg">
+        <div>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-wider block mb-gutter-xs">CURRÍCULUM VITAE · 2026</span>
+          <h2 id="cv-dialog-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-ink-obsidian">ETER — Dirección Técnica &amp; WebGL</h2>
+        </div>
+        <button id="btn-close-cv" type="button" aria-label="Cerrar resumen de CV" class="w-11 h-11 inline-flex items-center justify-center border border-stone-travertine text-ink-obsidian hover:border-ink-obsidian hover:text-accent-terracotta">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+            <line x1="3" y1="3" x2="13" y2="13"></line>
+            <line x1="13" y1="3" x2="3" y2="13"></line>
+          </svg>
+        </button>
+      </header>
+
+      <div class="flex flex-col gap-gutter-md mb-gutter-lg">
+        <p data-design-text-token="body-md" class="font-body text-body-md text-ink-obsidian text-pretty">
+          +5 años diseñando y programando experiencias espaciales 3D, sistemas de diseño editoriales y visualización científica en tiempo real (Three.js, WebGPU, GLSL, TypeScript).
+        </p>
+        <div class="border border-stone-travertine p-gutter-md flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">ETER_CV_2026_ES.PDF · 420 KB</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase">LISTO PARA ENVÍO DIRECTO</span>
+        </div>
+      </div>
+
+      <footer class="flex items-center justify-between border-t border-stone-travertine pt-gutter-md">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">archivo@eter.studio</span>
+        <button id="btn-cv-confirm" type="button" class="px-gutter-lg py-gutter-sm bg-ink-obsidian text-bg-alabaster border border-ink-obsidian hover:bg-accent-terracotta hover:border-accent-terracotta transition-colors duration-hud-fade">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Cerrar</span>
+        </button>
+      </footer>
+    </dialog>
+
+    <!-- =================================================================== -->
+    <!-- WORK DETAIL DIALOG (Interactive Ficha Técnica)                      -->
+    <!-- =================================================================== -->
+    <dialog id="work-dialog" aria-labelledby="work-dialog-title" class="bg-bg-alabaster text-ink-obsidian border border-ink-obsidian rounded-none p-gutter-xl max-w-2xl w-[92vw] m-auto">
+      <header class="flex items-start justify-between border-b border-stone-travertine pb-gutter-md mb-gutter-lg">
+        <div>
+          <span id="work-dialog-meta" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-wider block mb-gutter-xs">OBRA · 2026</span>
+          <h2 id="work-dialog-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-ink-obsidian">Título de Obra</h2>
+        </div>
+        <button id="btn-close-work" type="button" aria-label="Cerrar ficha técnica" class="w-11 h-11 inline-flex items-center justify-center border border-stone-travertine text-ink-obsidian hover:border-ink-obsidian hover:text-accent-terracotta">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true">
+            <line x1="3" y1="3" x2="13" y2="13"></line>
+            <line x1="13" y1="3" x2="3" y2="13"></line>
+          </svg>
+        </button>
+      </header>
+      <div class="flex flex-col gap-gutter-md mb-gutter-lg">
+        <div class="aspect-[16/10] w-full overflow-hidden bg-stone-travertine border border-stone-travertine">
+          <img id="work-dialog-img" src="https://lh3.googleusercontent.com/aida/ALJJyrDcw0-YtEIjqtF8UG0HR-CNOQ1HAYwfyiCRBluVW04X1JwxX0J-x7kdkOzjog1aDw9bRwymfaaAkLn7RECTr2D0WbqAu4LiWGdli8bdA31pRyx10jh-IavblaNak4bezOOxgze5cPEODmaDKrD_pnFjh16Sej-FwM3WtdITEL7IYBv0sZZPNpxrCllauwso8bieL4OPd9unMef3eB7SdeRTWxuF9li0ZMfEEhH1BNWqP5bQL6rTS_4R39M" alt class="w-full h-full object-cover">
+        </div>
+        <p id="work-dialog-summary" data-design-text-token="body-md" class="font-body text-body-md text-ink-obsidian text-pretty"></p>
+      </div>
+      <footer class="flex items-center justify-between border-t border-stone-travertine pt-gutter-md">
+        <span id="work-dialog-discipline" data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase"></span>
+        <button id="btn-work-confirm" type="button" class="px-gutter-lg py-gutter-sm bg-ink-obsidian text-bg-alabaster border border-ink-obsidian hover:bg-accent-terracotta hover:border-accent-terracotta transition-colors duration-hud-fade">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg uppercase tracking-wider">Cerrar</span>
+        </button>
+      </footer>
+    </dialog>
+
+  </div>
+
+  <script data-stitch-original-script="c0ef4c62d4e47167===../../images/work_01_monolith.jpg|||dd4d11e074b5a94e===../../images/work_02_helios.jpg|||be14c1b9233c44fa===../../images/work_03_agora.jpg|||f91ae40e7192fd75===../../images/work_04_chronos.jpg|||a74cf22a949916ad===../../images/work_05_vesta.jpg|||b9e78620e2061623===../../images/work_06_aether.jpg">
+    (function () {
+      'use strict';
+
+      var WORKS = [
+        {
+          id: 'obra-01',
+          roman: 'I',
+          title: 'Monolito Sintético',
+          discipline: 'Shaders GLSL · SDF',
+          year: '2026',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrDcw0-YtEIjqtF8UG0HR-CNOQ1HAYwfyiCRBluVW04X1JwxX0J-x7kdkOzjog1aDw9bRwymfaaAkLn7RECTr2D0WbqAu4LiWGdli8bdA31pRyx10jh-IavblaNak4bezOOxgze5cPEODmaDKrD_pnFjh16Sej-FwM3WtdITEL7IYBv0sZZPNpxrCllauwso8bieL4OPd9unMef3eB7SdeRTWxuF9li0ZMfEEhH1BNWqP5bQL6rTS_4R39M',
+          summary: 'Estudio espacial sobre proporciones dóricas traducidas a campos de distancia firmados (SDF) en tiempo real.'
+        },
+        {
+          id: 'obra-02',
+          roman: 'II',
+          title: 'Telemetría Helios',
+          discipline: 'WebGPU · HUD',
+          year: '2025',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrCsKlp_Gmwin-6LLbNofX56RdyN39mI6WkE9uF8xNTG4Q1laN1_YVZvyBYQBLFwW5UrnxLEFd3au4YAeQa72PWmSURThKkUv7I6FGd6XtACmHnyUutY5SQ0cR9klMtbGNxGKcq335n8t0whyM6HowjGaU45uk1S8toNHP5TpTqEB9dbkqTdu0olSNbj8ZdhgEkeEKbcFq0fIdHZsn9qYWZWjRbVb2XLutiAVlXn1qpbSjuMtgNLqT0',
+          summary: 'Instrumento digital de precisión inspirado en astrolabios clásicos y consolas clínicas de telemetría.'
+        },
+        {
+          id: 'obra-03',
+          roman: 'III',
+          title: 'Ágora Neural',
+          discipline: 'Grafos WebGPU',
+          year: '2025',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrBQT7XRAjUL4tL5LfykztBMEtr4XPGfTXUmiRkDnmZGGPFiQcYxKrV1BG7Rh2xMpIZ0pa4TCMPe-24sk93JVJUHgN1SFR8jIjvZ-AM2LyI-HJ7oyuoLBDJUlM3z31j3lAOPOI4YT8IH2lcK99QPJ1RZGgPTwtNSi7XQfFp5X8-JMyXbWj3BapPYjRNDeBh2GvRegFESyozcYR1eErPHSz1nkvhSUpz_HjpNGk-SoB7DPDZdUaze',
+          summary: 'Cartografía arquitectónica de redes semánticas dispuestas como columnatas clásicas a 60 FPS.'
+        },
+        {
+          id: 'obra-04',
+          roman: 'IV',
+          title: 'Cronos Óptico',
+          discipline: 'Tipografía 3D',
+          year: '2024',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrBymlDv-QbZ7sY55lYzMqzaszZLVvJvuJwYFW2JhEcXw8nZL1W8MBZdYIFA5H0FHmGgJTdhPhATtvPXFosTPk-4xzAuEcQKONiTBsuhvFmLuIxxvrmt6FIHKjNhsLsECTkAwQATgXLuCDew7VTDWQCl-xcBD3veJLL5Z1IARrW_Og1-SWLJUl4oV5gO8NYGHiGg1KZau96ng5_1Z1ThZQXhnfsgiA1DBVZy5RxglBz8DVYibZ3Smldw9A',
+          summary: 'Escultura tipográfica suspendida que sincroniza glifos serif romanos con métricas temporales.'
+        },
+        {
+          id: 'obra-05',
+          roman: 'V',
+          title: 'Vesta Acústica',
+          discipline: 'WebAudio 3D',
+          year: '2024',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrA8PEWwx0t4twQdMctmtRUAChbZa2esS8Zsih2KiADlQr5J7X3Iga5RyFflkS845PBRF4a8dPCfu9g6vC2nNWV1LfZaiWfg1xWJGzvKaApcc-VNfg_8kDoAydFj0_iuR01pTwnOhJkNvR2hW5dbuaTHL41wzLEIi2Ufgv3842IGb0f-h3zKBUfvEF7dxRLDBAb0rn8TSS2BUCa3XCuHv-p7Mlp9_iPFp-dTGJ0JBwf0lZKyAzzL',
+          summary: 'Cámara de resonancia virtual que modela la reflexión acústica en piedra travertina.'
+        },
+        {
+          id: 'obra-06',
+          roman: 'VI',
+          title: 'Archivo Éter',
+          discipline: 'Nubes LiDAR · Three.js',
+          year: '2024',
+          image: 'https://lh3.googleusercontent.com/aida/ALJJyrDIJbAU9k_LvYaahA0n0M1paItzsjsB2JDSR8XUIRx3-Ckal3uKqHeDChBwSi1D8ZG3gXoO1nYyfKgUJ9LPsO3dStiLFezZ8Dq5Jae2XOhPW9O7uc4ONdv8SlSPftym0LOnwZjCaDCZe3s14L7qPQwkOzbcSDEH1GqAfu8uRYrulLbbCg9TbbnKFHg5lw6o2_5WufF3NmQ8M4gYGJE0Iq1qcarDI5CLBMHD8DTSvU0rw-rSWXnBy8KG',
+          summary: 'Digitalización fotogramétrica y escaneo LiDAR de fragmentos escultóricos clásicos.'
+        }
+      ];
+
+      // 1. Render Asymmetric Gallery (Obras II - V)
+      var grid = document.getElementById('editorial-works-grid');
+      var middleWorks = WORKS.slice(1, 5);
+      middleWorks.forEach(function (work, index) {
+        var card = document.createElement('article');
+        card.setAttribute('data-component-id', 'card-action');
+        card.setAttribute('data-component-type', 'card');
+        card.setAttribute('data-component-variant', 'action');
+        card.setAttribute('data-cursor', 'card');
+        card.setAttribute('data-work-id', work.id);
+        card.className = 'bg-bg-alabaster border border-stone-travertine rounded-none p-gutter-lg flex flex-col justify-between gap-gutter-md h-full transition-colors duration-card-contrast ease-card-contrast hover:border-ink-obsidian';
+
+        var depth = (index % 2 === 0) ? '0.85' : '1.15';
+        card.innerHTML =
+          '<div class="flex flex-col gap-gutter-md">' +
+            '<header class="flex items-center justify-between gap-gutter-sm border-b border-stone-travertine pb-gutter-xs">' +
+              '<h3 data-design-text-token="headline-md" class="font-headline text-headline-md text-ink-obsidian truncate">' + work.roman + ' · ' + work.title + '</h3>' +
+              '<span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian tabular-nums shrink-0">' + work.year + '</span>' +
+            '</header>' +
+            '<div class="aspect-[4/3] w-full overflow-hidden bg-stone-travertine">' +
+              '<img src="' + work.image + '" alt="' + work.title + '" class="parallax-layer w-full h-full object-cover" data-parallax="' + depth + '" />' +
+            '</div>' +
+            '<p data-design-text-token="body-md" class="font-body text-body-md text-ink-obsidian text-pretty">' + work.summary + '</p>' +
+          '</div>' +
+          '<footer class="pt-gutter-xs border-t border-stone-travertine flex items-center justify-between gap-gutter-sm">' +
+            '<span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian">' + work.discipline + '</span>' +
+            '<span data-design-text-token="label-md" class="font-label text-label-md text-ink-obsidian uppercase tracking-wider shrink-0">Ficha →</span>' +
+          '</footer>';
+
+        grid.appendChild(card);
+      });
+
+      // 2. Interactive Work Ficha Dialog
+      var workDialog = document.getElementById('work-dialog');
+      var workMeta = document.getElementById('work-dialog-meta');
+      var workTitle = document.getElementById('work-dialog-title');
+      var workImg = document.getElementById('work-dialog-img');
+      var workSummary = document.getElementById('work-dialog-summary');
+      var workDiscipline = document.getElementById('work-dialog-discipline');
+
+      function openWorkById(workId) {
+        var found = WORKS.find(function (w) { return w.id === workId; });
+        if (!found) return;
+        workMeta.textContent = 'OBRA ' + found.roman + ' · ' + found.year;
+        workTitle.textContent = found.roman + ' · ' + found.title;
+        workImg.src = found.image;
+        workImg.alt = found.title;
+        workSummary.textContent = found.summary;
+        workDiscipline.textContent = found.discipline;
+        if (typeof workDialog.showModal === 'function') {
+          workDialog.showModal();
+        } else {
+          workDialog.setAttribute('open', '');
+        }
+      }
+
+      document.querySelectorAll('[data-work-id]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          openWorkById(el.getAttribute('data-work-id'));
+        });
+      });
+
+      function closeWorkDialog() {
+        if (typeof workDialog.close === 'function') {
+          workDialog.close();
+        } else {
+          workDialog.removeAttribute('open');
+        }
+      }
+      document.getElementById('btn-close-work').addEventListener('click', closeWorkDialog);
+      document.getElementById('btn-work-confirm').addEventListener('click', closeWorkDialog);
+
+      // 3. Simple Interactive Custom Cursor with Lerp Damping
+      var cursorEl = document.getElementById('editorial-cursor');
+      var cursorGlyph = document.getElementById('editorial-cursor-glyph');
+      var cursorDot = document.getElementById('editorial-cursor-dot');
+      var targetX = -100, targetY = -100;
+      var currentX = -100, currentY = -100;
+      var mouseNormX = 0, mouseNormY = 0;
+
+      window.addEventListener('mousemove', function (e) {
+        targetX = e.clientX;
+        targetY = e.clientY;
+        cursorEl.style.opacity = '1';
+
+        var w = window.innerWidth || 1280;
+        var h = window.innerHeight || 800;
+        mouseNormX = (e.clientX / w - 0.5) * 2;
+        mouseNormY = (e.clientY / h - 0.5) * 2;
+
+        var interactive = e.target.closest('[data-cursor]');
+        var mode = interactive ? interactive.getAttribute('data-cursor') : null;
+
+        if (mode === 'card') {
+          cursorEl.className = 'w-10 h-10 rounded-full border border-ink-obsidian bg-bg-alabaster flex items-center justify-center';
+          cursorGlyph.textContent = '+';
+          cursorGlyph.classList.remove('hidden');
+          cursorDot.classList.add('hidden');
+        } else if (mode === 'link') {
+          cursorEl.className = 'w-8 h-8 rounded-full border border-accent-terracotta bg-bg-alabaster flex items-center justify-center';
+          cursorGlyph.textContent = '↗';
+          cursorGlyph.classList.remove('hidden');
+          cursorDot.classList.add('hidden');
+        } else if (mode === 'action') {
+          cursorEl.className = 'w-7 h-7 rounded-full border border-accent-terracotta bg-transparent flex items-center justify-center';
+          cursorGlyph.classList.add('hidden');
+          cursorDot.classList.remove('hidden');
+        } else {
+          cursorEl.className = 'w-5 h-5 rounded-full border border-ink-obsidian bg-transparent flex items-center justify-center';
+          cursorGlyph.classList.add('hidden');
+          cursorDot.classList.remove('hidden');
+        }
+      });
+
+      // 4. 2.5D Parallax Loop
+      var parallaxNodes = document.querySelectorAll('.parallax-layer');
+      var smoothNormX = 0, smoothNormY = 0;
+
+      function animate25D() {
+        requestAnimationFrame(animate25D);
+
+        currentX += (targetX - currentX) * 0.18;
+        currentY += (targetY - currentY) * 0.18;
+        var halfW = cursorEl.offsetWidth / 2 || 10;
+        var halfH = cursorEl.offsetHeight / 2 || 10;
+        cursorEl.style.transform = 'translate3d(' + (currentX - halfW).toFixed(1) + 'px, ' + (currentY - halfH).toFixed(1) + 'px, 0)';
+
+        smoothNormX += (mouseNormX - smoothNormX) * 0.06;
+        smoothNormY += (mouseNormY - smoothNormY) * 0.06;
+
+        for (var i = 0; i < parallaxNodes.length; i++) {
+          var node = parallaxNodes[i];
+          var depth = parseFloat(node.getAttribute('data-parallax') || '1');
+          var tx = smoothNormX * 6 * depth;
+          var ty = smoothNormY * 5 * depth;
+          node.style.transform = 'translate3d(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px, 0)';
+        }
+      }
+      requestAnimationFrame(animate25D);
+
+      // 5. CV Dialog & Copy Email
+      var cvDialog = document.getElementById('cv-dialog');
+      var openCvHero = document.getElementById('btn-open-cv-hero');
+      var closeCv = document.getElementById('btn-close-cv');
+      var confirmCv = document.getElementById('btn-cv-confirm');
+
+      function showCv() {
+        if (typeof cvDialog.showModal === 'function') {
+          cvDialog.showModal();
+        } else {
+          cvDialog.setAttribute('open', '');
+        }
+      }
+      function hideCv() {
+        if (typeof cvDialog.close === 'function') {
+          cvDialog.close();
+        } else {
+          cvDialog.removeAttribute('open');
+        }
+      }
+      if (openCvHero) openCvHero.addEventListener('click', showCv);
+      closeCv.addEventListener('click', hideCv);
+      confirmCv.addEventListener('click', hideCv);
+
+      var btnCopyEmail = document.getElementById('btn-copy-email');
+      var copyEmailLabel = document.getElementById('copy-email-label');
+      btnCopyEmail.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText('archivo@eter.studio').catch(function () {});
+        }
+        copyEmailLabel.textContent = 'Correo copiado';
+        setTimeout(function () {
+          copyEmailLabel.textContent = 'Copiar correo';
+        }, 1800);
+      });
+
+      // 6. Persistent Console Clock (Bottom-Left)
+      var clockEl = document.getElementById('console-clock-time');
+      function updateClock() {
+        if (!clockEl) return;
+        var now = new Date();
+        var hh = String(now.getHours()).padStart(2, '0');
+        var mm = String(now.getMinutes()).padStart(2, '0');
+        var ss = String(now.getSeconds()).padStart(2, '0');
+        clockEl.textContent = 'SYS.CLK // ' + hh + ':' + mm + ':' + ss;
+      }
+      updateClock();
+      setInterval(updateClock, 1000);
+    })();
+  </script>
+
+
+</body></html>
